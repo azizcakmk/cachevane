@@ -1,114 +1,114 @@
-# Editörler ve IDE'ler.
-# VS Code tabanlı editörlerin klasör yapısı aynı: {appdata}/<Ad>/...
-# ({appdata} Windows'ta Roaming, macOS'ta Application Support, Linux'ta ~/.config)
-# Ayarlar (User/settings.json), eklentiler ve oturumlar hedeflenmez.
+# Editors and IDEs.
+# VS Code based editors share the same layout: {appdata}/<Name>/...
+# ({appdata} is Roaming on Windows, Application Support on macOS, ~/.config on Linux)
+# Settings (User/settings.json), extensions and sessions are never targeted.
 
 # ---------- VS Code ----------
 
 [[rule]]
 id = "vscode-cache"
-name = "VS Code önbellekleri"
-category = "Editörler"
+name = "VS Code caches"
+category = "Editors"
 kind = "global"
 safety = "safe"
 verified = true
 paths.windows = ["{appdata}/Code/Cache", "{appdata}/Code/Code Cache", "{appdata}/Code/GPUCache", "{appdata}/Code/CachedData"]
 paths.unix = ["{appdata}/Code/Cache", "{appdata}/Code/Code Cache", "{appdata}/Code/GPUCache", "{appdata}/Code/CachedData"]
 requires_closed = ["Code.exe", "Code", "code"]
-description = "Arayüz ve derlenmiş kod önbellekleri. Ayarlar ve eklentiler etkilenmez. VS Code kapalı olmalı."
+description = "UI and compiled code caches. Settings and extensions are not affected. VS Code must be closed."
 
 [[rule]]
 id = "vscode-vsix-cache"
-name = "VS Code eklenti indirmeleri"
-category = "Editörler"
+name = "VS Code extension downloads"
+category = "Editors"
 kind = "global"
 safety = "safe"
 verified = true
 paths.windows = ["{appdata}/Code/CachedExtensionVSIXs"]
 paths.unix = ["{appdata}/Code/CachedExtensionVSIXs"]
-description = "İndirilen eklenti paketlerinin (.vsix) kopyaları. Kurulu eklentiler etkilenmez."
+description = "Copies of downloaded extension packages (.vsix). Installed extensions are not affected."
 
 [[rule]]
 id = "vscode-logs"
-name = "VS Code logları"
-category = "Editörler"
+name = "VS Code logs"
+category = "Editors"
 kind = "global"
 safety = "safe"
 verified = true
 paths.windows = ["{appdata}/Code/logs"]
 paths.unix = ["{appdata}/Code/logs"]
 requires_closed = ["Code.exe", "Code", "code"]
-description = "VS Code log dosyaları."
+description = "VS Code log files."
 
 [[rule]]
 id = "vscode-workspace-storage"
-name = "VS Code workspace verisi"
-category = "Editörler"
+name = "VS Code workspace data"
+category = "Editors"
 kind = "global"
 safety = "caution"
 verified = true
 paths.windows = ["{appdata}/Code/User/workspaceStorage"]
 paths.unix = ["{appdata}/Code/User/workspaceStorage"]
 requires_closed = ["Code.exe", "Code", "code"]
-description = "Her açılan klasör için eklenti verileri (dil sunucusu indeksleri vb.). Eski projelerinki çok büyüyebilir. Silinirse açık sekmeler, workspace'e özel eklenti durumu ve yerel geçmiş sıfırlanır."
+description = "Extension data for every opened folder (language server indexes etc.). Can grow large for old projects. Deleting resets open tabs, per-workspace extension state and local history."
 
 # ---------- Cursor ----------
 
 [[rule]]
 id = "cursor-cache"
-name = "Cursor önbellekleri"
-category = "Editörler"
+name = "Cursor caches"
+category = "Editors"
 kind = "global"
 safety = "safe"
 paths.windows = ["{appdata}/Cursor/Cache", "{appdata}/Cursor/Code Cache", "{appdata}/Cursor/GPUCache", "{appdata}/Cursor/CachedData"]
 paths.unix = ["{appdata}/Cursor/Cache", "{appdata}/Cursor/Code Cache", "{appdata}/Cursor/GPUCache", "{appdata}/Cursor/CachedData"]
 requires_closed = ["Cursor.exe", "Cursor"]
-description = "Cursor arayüz önbellekleri. Ayarlar ve eklentiler etkilenmez. Cursor kapalı olmalı."
+description = "Cursor UI caches. Settings and extensions are not affected. Cursor must be closed."
 
 [[rule]]
 id = "cursor-workspace-storage"
-name = "Cursor workspace verisi"
-category = "Editörler"
+name = "Cursor workspace data"
+category = "Editors"
 kind = "global"
 safety = "caution"
 paths.windows = ["{appdata}/Cursor/User/workspaceStorage"]
 paths.unix = ["{appdata}/Cursor/User/workspaceStorage"]
 requires_closed = ["Cursor.exe", "Cursor"]
-description = "Her açılan klasör için eklenti ve sohbet verileri. Silinirse workspace'e özel durum sıfırlanır."
+description = "Extension and chat data for every opened folder. Deleting resets per-workspace state."
 
 # ---------- Antigravity ----------
 
 [[rule]]
 id = "antigravity-cache"
-name = "Antigravity önbellekleri"
-category = "Editörler"
+name = "Antigravity caches"
+category = "Editors"
 kind = "global"
 safety = "safe"
 verified = true
 paths.windows = ["{appdata}/Antigravity/Cache", "{appdata}/Antigravity/Code Cache", "{appdata}/Antigravity/GPUCache", "{appdata}/Antigravity/CachedData"]
 paths.unix = ["{appdata}/Antigravity/Cache", "{appdata}/Antigravity/Code Cache", "{appdata}/Antigravity/GPUCache", "{appdata}/Antigravity/CachedData"]
 requires_closed = ["Antigravity.exe", "Antigravity"]
-description = "Antigravity arayüz önbellekleri. Ayarlar ve eklentiler etkilenmez. Uygulama kapalı olmalı."
+description = "Antigravity UI caches. Settings and extensions are not affected. The app must be closed."
 
 # ---------- JetBrains ----------
 
 [[rule]]
 id = "jetbrains-caches"
-name = "JetBrains IDE önbellekleri"
-category = "Editörler"
+name = "JetBrains IDE caches"
+category = "Editors"
 kind = "global"
 safety = "safe"
 paths.windows = ["{localappdata}/JetBrains/*/caches"]
 paths.unix = ["{cache}/JetBrains/*/caches"]
 requires_closed = ["idea64.exe", "phpstorm64.exe", "webstorm64.exe", "pycharm64.exe", "rider64.exe", "clion64.exe", "goland64.exe", "rustrover64.exe", "datagrip64.exe", "idea", "phpstorm", "webstorm", "pycharm", "rider", "clion", "goland", "rustrover", "datagrip"]
-description = "IDE indeks ve önbellekleri. Bir sonraki açılışta yeniden indekslenir (büyük projelerde birkaç dakika). IDE kapalı olmalı."
+description = "IDE indexes and caches. Projects are indexed again on the next start (a few minutes for large ones). The IDE must be closed."
 
 [[rule]]
 id = "jetbrains-logs"
-name = "JetBrains IDE logları"
-category = "Editörler"
+name = "JetBrains IDE logs"
+category = "Editors"
 kind = "global"
 safety = "safe"
 paths.windows = ["{localappdata}/JetBrains/*/log"]
 paths.unix = ["{cache}/JetBrains/*/log"]
-description = "IDE log dosyaları."
+description = "IDE log files."
