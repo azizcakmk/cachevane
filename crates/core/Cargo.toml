@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Core library of Cachevane: rule-based scanning and safe cleaning of developer caches"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/azizcakmk/cachevane"
 keywords = ["cache", "cleaner", "node-modules", "disk-space", "developer-tools"]
 categories = ["command-line-utilities", "filesystem", "development-tools"]
 
