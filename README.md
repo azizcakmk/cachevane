@@ -13,6 +13,8 @@ Developer machines quietly collect tens of gigabytes: `node_modules` in forgotte
 - **Rules are data.** Every cache is described in a small TOML file under [`rules/`](rules). Adding support for a new tool needs no Rust. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Fully offline.** Cachevane never connects to the network. No telemetry, no update checks.
 
+![Cachevane desktop app showing build folders and dependencies found in a projects folder](assets/screenshot.png)
+
 ## Example
 
 ```text
@@ -72,7 +74,26 @@ Guarantees, enforced in code and covered by tests:
 
 ## Install
 
-Pre-built binaries will be published on GitHub Releases. For now, build from source with [Rust](https://rustup.rs):
+### Download (Windows)
+
+Get the latest version from [Releases](https://github.com/azizcakmk/cachevane/releases/latest):
+
+| File | What it is |
+|---|---|
+| `Cachevane_x.y.z_x64-setup.exe` | Desktop app installer |
+| `cachevane-app.exe` | Desktop app, portable (no install) |
+| `cachevane.exe` | Command line tool |
+| `SHA256SUMS.txt` | Checksums to verify the downloads |
+
+The files are not code signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**. You can check a file against `SHA256SUMS.txt` with `certutil -hashfile <file> SHA256`.
+
+The desktop app needs the Microsoft Edge WebView2 runtime, which is part of Windows 10 and 11. The installer adds it if it is missing.
+
+macOS and Linux builds are not published yet; build from source below.
+
+### Build from source
+
+With [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/azizcakmk/cachevane.git
