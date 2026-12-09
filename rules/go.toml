@@ -1,0 +1,23 @@
+# Go ekosistemi.
+
+[[rule]]
+id = "go-mod-cache"
+name = "Go module cache"
+category = "Go"
+kind = "global"
+safety = "caution"
+paths.windows = ["{home}/go/pkg/mod"]
+paths.unix = ["{home}/go/pkg/mod"]
+clean_command = "go clean -modcache"
+description = "İndirilen Go modülleri. Silinirse build sırasında yeniden indirilir."
+
+[[rule]]
+id = "go-build-cache"
+name = "Go build cache"
+category = "Go"
+kind = "global"
+safety = "safe"
+paths.windows = ["{localappdata}/go-build"]
+paths.unix = ["{cache}/go-build"]
+clean_command = "go clean -cache"
+description = "Go derleme önbelleği. Bir sonraki build'de yeniden oluşur."
