@@ -1,6 +1,11 @@
-# Cachevane
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-light.png">
+    <img src="assets/wordmark-dark.png" alt="Cachevane" width="420">
+  </picture>
+</p>
 
-> Find and safely clean the caches, dependencies and build folders that developer machines pile up, in one place.
+<p align="center"><em>Find and safely clean the caches, dependencies and build folders that developer machines pile up, in one place.</em></p>
 
 Developer machines quietly collect tens of gigabytes: `node_modules` in forgotten projects, `target` and `.next` build folders, npm / pip / Composer / Gradle caches, editor caches, AI model downloads, chat session logs. Cachevane finds them, shows how big they are and how risky deleting them is, and cleans what you choose.
 
