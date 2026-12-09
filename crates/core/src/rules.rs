@@ -105,9 +105,16 @@ pub struct Rule {
     /// `files` aranırken içine girilmeyecek alt klasörler (ör. `memory`).
     #[serde(default)]
     pub exclude_dirs: Vec<String>,
-    /// Klasörün kendisi değil, sadece içindekiler silinir (ör. Temp).
+    /// Klasörün kendisi değil, sadece içindekiler silinir (ör. Temp, Laravel logs).
+    /// Global ve project kurallarında kullanılabilir.
     #[serde(default)]
     pub contents_only: bool,
+    /// `contents_only` ile: bu desene uyan öğeler asla silinmez (ör. `.gitignore`).
+    #[serde(default)]
+    pub keep: Vec<String>,
+    /// `contents_only` veya `files` ile: son N günde değişen öğelere dokunulmaz
+    /// (ör. Temp'te çalışan programların dosyaları).
+    pub min_age_days: Option<u64>,
     /// Bu uygulamalardan biri açıksa silme yapılmaz (süreç adları).
     #[serde(default)]
     pub requires_closed: Vec<String>,
@@ -154,6 +161,13 @@ impl Rule {
             bail!("name ve description boş olamaz");
         }
 
+        if !self.keep.is_empty() && !self.contents_only {
+            bail!("keep sadece contents_only ile birlikte kullanılır");
+        }
+        if self.min_age_days.is_some() && !self.contents_only && self.files.is_empty() {
+            bail!("min_age_days sadece contents_only veya files ile birlikte kullanılır");
+        }
+
         match self.kind {
             Kind::Global => self.validate_global(),
             Kind::Project => self.validate_project(),
@@ -193,12 +207,11 @@ impl Rule {
         if !self.paths.is_empty()
             || !self.files.is_empty()
             || !self.exclude_dirs.is_empty()
-            || self.contents_only
             || self.clean_command.is_some()
             || self.report_only
         {
             bail!(
-                "paths / files / exclude_dirs / contents_only / clean_command sadece global kurallarda kullanılır"
+                "paths / files / exclude_dirs / clean_command / report_only sadece global kurallarda kullanılır"
             );
         }
         Ok(())
@@ -298,6 +311,21 @@ description = "x"
             "marker = [\"package.json\"]\nfiles = [\"*.js\"]",
         );
         assert!(parse_rules(&mixed, "test").is_err());
+    }
+
+    #[test]
+    fn keep_and_min_age_need_contents_only() {
+        let keep_alone = SAMPLE.replace(
+            "marker = [\"package.json\"]",
+            "marker = [\"package.json\"]\nkeep = [\".gitignore\"]",
+        );
+        assert!(parse_rules(&keep_alone, "test").is_err());
+
+        let ok = SAMPLE.replace(
+            "marker = [\"package.json\"]",
+            "marker = [\"package.json\"]\ncontents_only = true\nkeep = [\".gitignore\"]\nmin_age_days = 1",
+        );
+        assert!(parse_rules(&ok, "test").is_ok());
     }
 
     #[test]
