@@ -1,0 +1,138 @@
+# Yapay zeka araçları.
+#
+# KRİTİK: Bu araçların klasörleri ayarları, giriş bilgilerini ve hafızayı da içerir.
+# Asla kök klasörün tamamı hedeflenmez; sadece belirli alt klasörler veya dosyalar.
+
+# ---------- Claude Desktop ----------
+
+[[rule]]
+id = "claude-desktop-cache"
+name = "Claude Desktop – önbellek"
+category = "Yapay Zeka"
+kind = "global"
+safety = "safe"
+paths.windows = ["{appdata}/Claude/Cache", "{appdata}/Claude/Code Cache", "{appdata}/Claude/GPUCache"]
+paths.macos = ["{appdata}/Claude/Cache", "{appdata}/Claude/Code Cache", "{appdata}/Claude/GPUCache"]
+requires_closed = ["Claude.exe", "Claude"]
+description = "Arayüzün önbelleği. Ayarlar ve oturum etkilenmez. Claude Desktop kapalı olmalı."
+
+[[rule]]
+id = "claude-desktop-logs"
+name = "Claude Desktop – loglar"
+category = "Yapay Zeka"
+kind = "global"
+safety = "safe"
+paths.windows = ["{appdata}/Claude/logs"]
+paths.macos = ["{home}/Library/Logs/Claude"]
+description = "Claude Desktop log dosyaları."
+
+# ---------- Claude Code ----------
+
+[[rule]]
+id = "claude-code-sessions"
+name = "Claude Code – oturum kayıtları"
+category = "Yapay Zeka"
+kind = "global"
+safety = "danger"
+verified = true
+paths.windows = ["{home}/.claude/projects"]
+paths.unix = ["{home}/.claude/projects"]
+files = ["*.jsonl"]
+exclude_dirs = ["memory"]
+requires_closed = ["claude.exe", "claude"]
+description = "Sohbet geçmişi (.jsonl). Silinirse eski oturumlara `--resume` ile dönülemez. Hafıza dosyaları (memory/) ve ayarlar asla silinmez. Her zaman Geri Dönüşüm Kutusu'na taşınır."
+
+[[rule]]
+id = "claude-code-shell-snapshots"
+name = "Claude Code – shell snapshot'ları"
+category = "Yapay Zeka"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{home}/.claude/shell-snapshots"]
+paths.unix = ["{home}/.claude/shell-snapshots"]
+contents_only = true
+min_age_days = 1
+description = "Komut çalıştırırken alınan kabuk ortamı kopyaları. Gerektiğinde yeniden oluşur."
+
+[[rule]]
+id = "claude-code-debug"
+name = "Claude Code – debug logları"
+category = "Yapay Zeka"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{home}/.claude/debug"]
+paths.unix = ["{home}/.claude/debug"]
+contents_only = true
+min_age_days = 1
+description = "Hata ayıklama logları."
+
+# ---------- Diğer CLI ajanları ----------
+
+[[rule]]
+id = "gemini-cli-tmp"
+name = "Gemini CLI – oturumlar"
+category = "Yapay Zeka"
+kind = "global"
+safety = "danger"
+verified = true
+paths.windows = ["{home}/.gemini/tmp"]
+paths.unix = ["{home}/.gemini/tmp"]
+description = "Gemini CLI oturum kayıtları ve checkpoint'leri. Ayarlar (settings.json) ve giriş bilgileri etkilenmez. Her zaman Geri Dönüşüm Kutusu'na taşınır."
+
+[[rule]]
+id = "codex-cli-sessions"
+name = "Codex CLI – oturumlar"
+category = "Yapay Zeka"
+kind = "global"
+safety = "danger"
+paths.windows = ["{home}/.codex/sessions"]
+paths.unix = ["{home}/.codex/sessions"]
+description = "OpenAI Codex CLI oturum kayıtları. Ayarlar etkilenmez. Her zaman Geri Dönüşüm Kutusu'na taşınır."
+
+# ---------- Yerel modeller ----------
+# Aşama 5'te model bazında listelenecek; şimdilik klasör toplamı.
+
+[[rule]]
+id = "ollama-models"
+name = "Ollama modelleri"
+category = "Yapay Zeka"
+kind = "global"
+safety = "caution"
+paths.windows = ["{home}/.ollama/models"]
+paths.unix = ["{home}/.ollama/models"]
+requires_closed = ["ollama.exe", "ollama", "ollama app.exe"]
+description = "İndirilmiş yerel modeller (GB'larca). Silinirse `ollama pull` ile yeniden indirilmeleri gerekir. Tek tek silmek için: `ollama rm <model>`."
+
+[[rule]]
+id = "lmstudio-models"
+name = "LM Studio modelleri"
+category = "Yapay Zeka"
+kind = "global"
+safety = "caution"
+paths.windows = ["{home}/.lmstudio/models"]
+paths.unix = ["{home}/.lmstudio/models"]
+requires_closed = ["LM Studio.exe", "LM Studio"]
+description = "İndirilmiş yerel modeller. Silinirse LM Studio'dan yeniden indirilmeleri gerekir."
+
+[[rule]]
+id = "huggingface-hub"
+name = "Hugging Face model cache"
+category = "Yapay Zeka"
+kind = "global"
+safety = "caution"
+verified = true
+paths.windows = ["{home}/.cache/huggingface/hub"]
+paths.unix = ["{cache}/huggingface/hub"]
+description = "transformers / diffusers ile indirilen modeller ve veri setleri. Silinirse ilk kullanımda yeniden indirilir."
+
+[[rule]]
+id = "torch-hub"
+name = "PyTorch hub cache"
+category = "Yapay Zeka"
+kind = "global"
+safety = "caution"
+paths.windows = ["{home}/.cache/torch"]
+paths.unix = ["{cache}/torch"]
+description = "torch.hub ile indirilen modeller ve ağırlıklar. Silinirse ilk kullanımda yeniden indirilir."
