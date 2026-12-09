@@ -75,7 +75,7 @@ Guarantees, enforced in code and covered by tests:
 Pre-built binaries will be published on GitHub Releases. For now, build from source with [Rust](https://rustup.rs):
 
 ```sh
-git clone <repo-url> cachevane
+git clone https://github.com/azizcakmk/cachevane.git
 cd cachevane
 cargo build --release -p cachevane
 ./target/release/cachevane --help
