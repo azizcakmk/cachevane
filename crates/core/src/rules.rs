@@ -78,7 +78,7 @@ impl OsPaths {
     }
 }
 
-/// A single rule. See `project.md` section 5 for the file format.
+/// A single rule. See CONTRIBUTING.md for the file format.
 ///
 /// `deny_unknown_fields`: a typo in a rule file (e.g. `dirname`) is an
 /// error instead of being silently ignored.
