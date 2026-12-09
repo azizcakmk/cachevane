@@ -1,4 +1,4 @@
-# Python ekosistemi: sanal ortamlar, araç önbellekleri ve paket cache'leri.
+# Python ecosystem: virtual environments, tool caches and package caches.
 
 [[rule]]
 id = "python-venv"
@@ -8,7 +8,7 @@ kind = "project"
 safety = "caution"
 dir_name = ".venv"
 contains = ["pyvenv.cfg"]
-description = "Python sanal ortamı. requirements.txt / pyproject.toml'dan yeniden kurulabilir; elle kurulmuş paketler varsa onlar kaybolur."
+description = "Python virtual environment. Can be recreated from requirements.txt / pyproject.toml; packages installed by hand are lost."
 
 [[rule]]
 id = "python-venv-plain"
@@ -18,7 +18,7 @@ kind = "project"
 safety = "caution"
 dir_name = "venv"
 contains = ["pyvenv.cfg"]
-description = "Python sanal ortamı. requirements.txt / pyproject.toml'dan yeniden kurulabilir; elle kurulmuş paketler varsa onlar kaybolur."
+description = "Python virtual environment. Can be recreated from requirements.txt / pyproject.toml; packages installed by hand are lost."
 
 [[rule]]
 id = "python-pycache"
@@ -26,8 +26,9 @@ name = "__pycache__"
 category = "Python"
 kind = "project"
 safety = "safe"
+verified = true
 dir_name = "__pycache__"
-description = "Python'un derlenmiş bytecode dosyaları (.pyc). Bir sonraki çalıştırmada otomatik oluşur."
+description = "Compiled Python bytecode (.pyc). Created again automatically on the next run."
 
 [[rule]]
 id = "pytest-cache"
@@ -36,7 +37,7 @@ category = "Python"
 kind = "project"
 safety = "safe"
 dir_name = ".pytest_cache"
-description = "pytest önbelleği (son başarısız testler vb.)."
+description = "pytest cache (last failed tests etc.)."
 
 [[rule]]
 id = "mypy-cache"
@@ -45,7 +46,7 @@ category = "Python"
 kind = "project"
 safety = "safe"
 dir_name = ".mypy_cache"
-description = "mypy tip denetimi önbelleği."
+description = "mypy type checking cache."
 
 [[rule]]
 id = "ruff-cache"
@@ -54,7 +55,7 @@ category = "Python"
 kind = "project"
 safety = "safe"
 dir_name = ".ruff_cache"
-description = "ruff linter önbelleği."
+description = "ruff linter cache."
 
 [[rule]]
 id = "tox-envs"
@@ -64,7 +65,7 @@ kind = "project"
 safety = "safe"
 dir_name = ".tox"
 marker = ["tox.ini", "pyproject.toml", "setup.cfg"]
-description = "tox test ortamları. Bir sonraki `tox` çalıştırmasında yeniden oluşur."
+description = "tox test environments. Recreated on the next `tox` run."
 
 [[rule]]
 id = "pip-cache"
@@ -77,7 +78,7 @@ paths.windows = ["{localappdata}/pip/cache"]
 paths.macos = ["{cache}/pip"]
 paths.linux = ["{cache}/pip"]
 clean_command = "pip cache purge"
-description = "pip'in indirdiği paketlerin önbelleği. Gerektiğinde yeniden indirilir."
+description = "Cache of packages downloaded by pip. Downloaded again when needed."
 
 [[rule]]
 id = "uv-cache"
@@ -88,7 +89,7 @@ safety = "safe"
 paths.windows = ["{localappdata}/uv/cache"]
 paths.unix = ["{cache}/uv"]
 clean_command = "uv cache clean"
-description = "uv paket önbelleği. Gerektiğinde yeniden indirilir."
+description = "uv package cache. Downloaded again when needed."
 
 [[rule]]
 id = "poetry-cache"
@@ -98,15 +99,15 @@ kind = "global"
 safety = "safe"
 paths.windows = ["{localappdata}/pypoetry/Cache"]
 paths.unix = ["{cache}/pypoetry"]
-description = "Poetry paket ve sanal ortam önbelleği."
+description = "Poetry package and virtualenv cache."
 
 [[rule]]
 id = "conda-pkgs"
-name = "Conda paket cache"
+name = "Conda package cache"
 category = "Python"
 kind = "global"
 safety = "caution"
 paths.windows = ["{home}/miniconda3/pkgs", "{home}/anaconda3/pkgs", "{home}/.conda/pkgs"]
 paths.unix = ["{home}/miniconda3/pkgs", "{home}/anaconda3/pkgs", "{home}/.conda/pkgs"]
 clean_command = "conda clean --all --yes"
-description = "Conda'nın indirdiği paketler. Ortamlar bu paketlere link verebilir; `conda clean --all` güvenli yoldur."
+description = "Packages downloaded by Conda. Environments may link to them; `conda clean --all` is the safe way."
