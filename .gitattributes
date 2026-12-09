@@ -1,0 +1,2 @@
+# Tüm metin dosyaları repoda LF satır sonuyla saklanır (Windows/macOS/Linux uyumu).
+* text=auto eol=lf
