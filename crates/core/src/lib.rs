@@ -10,5 +10,5 @@ pub mod vars;
 pub mod wildcard;
 
 // `pub use` re-exports items so callers can write `devsweep_core::scan_projects`.
-pub use scan::{Entry, Item, ScanResult, scan_projects};
+pub use scan::{Entry, Item, ScanResult, scan_global, scan_projects};
 pub use size::{dir_size, format_size};

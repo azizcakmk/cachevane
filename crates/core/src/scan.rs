@@ -2,6 +2,7 @@
 
 use crate::rules::{Kind, Rule};
 use crate::size::dir_size;
+use crate::vars::Vars;
 use crate::wildcard;
 use jwalk::WalkDir;
 use std::path::{Path, PathBuf};
@@ -311,8 +312,103 @@ fn newest_file_in(dir: &Path) -> Option<SystemTime> {
 }
 
 // ---------------------------------------------------------------------------
+// Global scan
+// ---------------------------------------------------------------------------
+
+/// Looks at the fixed locations of global rules (npm cache, VS Code cache …).
+/// Missing folders are skipped. A rule with several paths can give several items.
+pub fn scan_global(rules: &[Rule], vars: &Vars) -> ScanResult {
+    let mut result = ScanResult::default();
+    for rule in rules.iter().filter(|r| r.kind == Kind::Global) {
+        for template in rule.paths.current() {
+            for path in vars.resolve(template) {
+                if !is_real_dir(&path) {
+                    continue;
+                }
+                let item = global_item(rule.clone(), path);
+                if item.size > 0 {
+                    result.items.push(item);
+                }
+            }
+        }
+    }
+    result.sort();
+    result
+}
+
+/// Is `path` a real folder? (Not a symlink / junction, which would point elsewhere.)
+fn is_real_dir(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
+}
+
+fn global_item(rule: Rule, path: PathBuf) -> Item {
+    let (entries, size, modified) = if !rule.files.is_empty() || rule.contents_only {
+        let entries = if rule.contents_only {
+            list_contents(&path, &rule)
+        } else {
+            find_files(&path, &rule)
+        };
+        let size = entries.iter().map(|e| e.size).sum();
+        let modified = entries.iter().filter_map(|e| e.modified).max();
+        (entries, size, modified)
+    } else {
+        (Vec::new(), dir_size(&path), None)
+    };
+
+    Item {
+        rule,
+        // For global rules the safety boundary is the rule's own folder.
+        root: path.clone(),
+        path,
+        entries,
+        size,
+        modified,
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Partial deletion helpers
 // ---------------------------------------------------------------------------
+
+/// `files`: files under `dir` matching the rule's patterns, without entering
+/// `exclude_dirs` (e.g. Claude Code's memory/ folder).
+fn find_files(dir: &Path, rule: &Rule) -> Vec<Entry> {
+    let exclude = rule.exclude_dirs.clone();
+    let walker = WalkDir::new(dir).skip_hidden(false).process_read_dir(
+        move |_depth, _parent, _state, children| {
+            for entry in children.iter_mut().flatten() {
+                let name = entry.file_name.to_string_lossy();
+                if entry.file_type.is_dir() && exclude.iter().any(|p| wildcard::matches(p, &name)) {
+                    entry.read_children = None;
+                }
+            }
+        },
+    );
+
+    let mut entries = Vec::new();
+    for entry in walker.into_iter().flatten() {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy();
+        if !rule.files.iter().any(|p| wildcard::matches(p, &name)) {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        let modified = meta.modified().ok();
+        if is_too_new(modified, rule.min_age_days) {
+            continue;
+        }
+        entries.push(Entry {
+            path: entry.path(),
+            size: meta.len(),
+            modified,
+        });
+    }
+    entries
+}
 
 /// `contents_only`: what is directly inside the folder (minus keep / min_age_days).
 fn list_contents(dir: &Path, rule: &Rule) -> Vec<Entry> {
@@ -530,6 +626,112 @@ description = "x"
         assert!(item.is_partial());
         assert_eq!(item.entries.len(), 1); // .gitignore is kept
         assert_eq!(item.size, 400);
+    }
+
+    const GLOBAL_RULES: &str = r#"
+[[rule]]
+id = "tool-cache"
+name = "Tool cache"
+category = "Test"
+kind = "global"
+safety = "safe"
+paths.windows = ["{home}/.tool/cache", "{home}/.missing"]
+paths.unix = ["{home}/.tool/cache", "{home}/.missing"]
+description = "x"
+
+[[rule]]
+id = "sessions"
+name = "Sessions"
+category = "Test"
+kind = "global"
+safety = "danger"
+paths.windows = ["{home}/.agent/projects"]
+paths.unix = ["{home}/.agent/projects"]
+files = ["*.jsonl"]
+exclude_dirs = ["memory"]
+description = "x"
+
+[[rule]]
+id = "temp"
+name = "Temp"
+category = "Test"
+kind = "global"
+safety = "safe"
+paths.windows = ["{home}/tmp"]
+paths.unix = ["{home}/tmp"]
+contents_only = true
+description = "x"
+"#;
+
+    fn global_scan(home: &Path) -> ScanResult {
+        let rules = parse_rules(GLOBAL_RULES, "test").unwrap();
+        let vars = Vars {
+            home: Some(home.to_path_buf()),
+            ..Default::default()
+        };
+        scan_global(&rules, &vars)
+    }
+
+    #[test]
+    fn global_whole_folder() {
+        let home = tempfile::tempdir().unwrap();
+        write(home.path().join(".tool/cache/a/b.bin"), 300);
+
+        let result = global_scan(home.path());
+
+        let item = result
+            .items
+            .iter()
+            .find(|i| i.rule.id == "tool-cache")
+            .unwrap();
+        assert_eq!(item.size, 300);
+        assert!(!item.is_partial());
+        assert_eq!(item.root, item.path); // boundary is the folder itself
+    }
+
+    #[test]
+    fn global_files_rule_skips_excluded_dirs() {
+        let home = tempfile::tempdir().unwrap();
+        let projects = home.path().join(".agent/projects");
+        write(projects.join("p1/session-1.jsonl"), 100);
+        write(projects.join("p1/sub/session-2.jsonl"), 50);
+        write(projects.join("p1/memory/notes.jsonl"), 999); // must be excluded
+        write(projects.join("p1/memory/MEMORY.md"), 999);
+        write(projects.join("p1/settings.json"), 999); // pattern does not match
+
+        let result = global_scan(home.path());
+
+        let item = result
+            .items
+            .iter()
+            .find(|i| i.rule.id == "sessions")
+            .unwrap();
+        assert_eq!(item.entries.len(), 2);
+        assert_eq!(item.size, 150);
+        assert!(
+            item.entries
+                .iter()
+                .all(|e| !e.path.to_string_lossy().contains("memory"))
+        );
+    }
+
+    #[test]
+    fn global_contents_only() {
+        let home = tempfile::tempdir().unwrap();
+        write(home.path().join("tmp/a.tmp"), 10);
+        write(home.path().join("tmp/dir/b.tmp"), 20);
+
+        let result = global_scan(home.path());
+
+        let item = result.items.iter().find(|i| i.rule.id == "temp").unwrap();
+        assert_eq!(item.entries.len(), 2); // a.tmp and dir/
+        assert_eq!(item.size, 30);
+    }
+
+    #[test]
+    fn global_missing_paths_are_ignored() {
+        let home = tempfile::tempdir().unwrap();
+        assert!(global_scan(home.path()).items.is_empty());
     }
 
     #[test]
