@@ -8,6 +8,7 @@ pub mod filter;
 mod git;
 pub mod loader;
 pub mod rules;
+pub mod safety;
 mod scan;
 mod size;
 pub mod vars;
