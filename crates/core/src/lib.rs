@@ -4,6 +4,7 @@
 // `mod` includes another file of this folder in the crate.
 pub mod cloud;
 pub mod drives;
+pub mod filter;
 mod git;
 pub mod loader;
 pub mod rules;
