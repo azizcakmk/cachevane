@@ -1,4 +1,4 @@
-# PHP ekosistemi: Composer ve Laravel.
+# PHP ecosystem: Composer and Laravel.
 
 [[rule]]
 id = "composer-vendor"
@@ -9,7 +9,7 @@ safety = "caution"
 verified = true
 dir_name = "vendor"
 marker = ["composer.json"]
-description = "Composer bağımlılıkları. `composer install` ile geri gelir. Bazı projeler vendor'ı git'e commit'ler; git'te takip edilen vendor klasörleri önerilmez."
+description = "Composer dependencies. Restored with `composer install`. Some projects commit vendor to git; vendor folders tracked by git are never suggested."
 
 [[rule]]
 id = "laravel-cache"
@@ -21,11 +21,11 @@ dir_name = "storage/framework/cache/data"
 marker = ["artisan"]
 contents_only = true
 keep = [".gitignore"]
-description = "Laravel dosya tabanlı cache verisi. `php artisan cache:clear` ile aynı etki. Klasör ve .gitignore korunur."
+description = "Laravel file cache data. Same effect as `php artisan cache:clear`. The folder and its .gitignore are kept."
 
 [[rule]]
 id = "laravel-views"
-name = "Laravel derlenmiş view'lar"
+name = "Laravel compiled views"
 category = "PHP"
 kind = "project"
 safety = "safe"
@@ -33,11 +33,11 @@ dir_name = "storage/framework/views"
 marker = ["artisan"]
 contents_only = true
 keep = [".gitignore"]
-description = "Derlenmiş Blade şablonları. `php artisan view:clear` ile aynı etki; ilk istekte yeniden derlenir."
+description = "Compiled Blade templates. Same effect as `php artisan view:clear`; compiled again on the next request."
 
 [[rule]]
 id = "laravel-logs"
-name = "Laravel logları"
+name = "Laravel logs"
 category = "PHP"
 kind = "project"
 safety = "caution"
@@ -45,7 +45,7 @@ dir_name = "storage/logs"
 marker = ["artisan"]
 contents_only = true
 keep = [".gitignore"]
-description = "Uygulama log dosyaları. Hata ayıklamak için gerekebilir; silinmeden önce bakılması önerilir."
+description = "Application log files. Can be useful for debugging; have a look before deleting."
 
 [[rule]]
 id = "composer-cache"
@@ -58,4 +58,4 @@ paths.windows = ["{localappdata}/Composer/files", "{localappdata}/Composer/repo"
 paths.macos = ["{cache}/composer"]
 paths.linux = ["{cache}/composer"]
 clean_command = "composer clear-cache"
-description = "Composer'ın indirdiği paket arşivleri ve depo bilgisi. Gerektiğinde yeniden indirilir. (Global olarak kurulan paketler etkilenmez.)"
+description = "Package archives and repository data downloaded by Composer. Downloaded again when needed. Globally installed tools are not affected."
