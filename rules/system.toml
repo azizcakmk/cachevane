@@ -1,0 +1,25 @@
+# Sistem geneli geçici dosyalar (sadece kullanıcı klasörleri; sistem dosyalarına dokunulmaz).
+
+[[rule]]
+id = "user-temp"
+name = "Kullanıcı Temp klasörü"
+category = "Sistem"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{temp}"]
+contents_only = true
+min_age_days = 2
+description = "Programların geçici dosyaları. Son 2 günde değişenlere dokunulmaz (çalışan programlar kullanıyor olabilir). Kullanımdaki dosyalar silinemezse atlanır."
+
+[[rule]]
+id = "crash-dumps"
+name = "Çökme dökümleri"
+category = "Sistem"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{localappdata}/CrashDumps"]
+paths.macos = ["{home}/Library/Logs/DiagnosticReports"]
+contents_only = true
+description = "Uygulamalar çöktüğünde oluşan döküm dosyaları. Sadece hata ayıklamak için gerekir."

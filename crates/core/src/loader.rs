@@ -28,6 +28,7 @@ const EMBEDDED: &[(&str, &str)] = &[
         "containers.toml",
         include_str!("../../../rules/containers.toml"),
     ),
+    ("system.toml", include_str!("../../../rules/system.toml")),
     // Yeni kural dosyaları bu satırın üstüne eklenir.
 ];
 
