@@ -1,0 +1,112 @@
+# Python ekosistemi: sanal ortamlar, araç önbellekleri ve paket cache'leri.
+
+[[rule]]
+id = "python-venv"
+name = ".venv"
+category = "Python"
+kind = "project"
+safety = "caution"
+dir_name = ".venv"
+contains = ["pyvenv.cfg"]
+description = "Python sanal ortamı. requirements.txt / pyproject.toml'dan yeniden kurulabilir; elle kurulmuş paketler varsa onlar kaybolur."
+
+[[rule]]
+id = "python-venv-plain"
+name = "venv"
+category = "Python"
+kind = "project"
+safety = "caution"
+dir_name = "venv"
+contains = ["pyvenv.cfg"]
+description = "Python sanal ortamı. requirements.txt / pyproject.toml'dan yeniden kurulabilir; elle kurulmuş paketler varsa onlar kaybolur."
+
+[[rule]]
+id = "python-pycache"
+name = "__pycache__"
+category = "Python"
+kind = "project"
+safety = "safe"
+dir_name = "__pycache__"
+description = "Python'un derlenmiş bytecode dosyaları (.pyc). Bir sonraki çalıştırmada otomatik oluşur."
+
+[[rule]]
+id = "pytest-cache"
+name = ".pytest_cache"
+category = "Python"
+kind = "project"
+safety = "safe"
+dir_name = ".pytest_cache"
+description = "pytest önbelleği (son başarısız testler vb.)."
+
+[[rule]]
+id = "mypy-cache"
+name = ".mypy_cache"
+category = "Python"
+kind = "project"
+safety = "safe"
+dir_name = ".mypy_cache"
+description = "mypy tip denetimi önbelleği."
+
+[[rule]]
+id = "ruff-cache"
+name = ".ruff_cache"
+category = "Python"
+kind = "project"
+safety = "safe"
+dir_name = ".ruff_cache"
+description = "ruff linter önbelleği."
+
+[[rule]]
+id = "tox-envs"
+name = ".tox"
+category = "Python"
+kind = "project"
+safety = "safe"
+dir_name = ".tox"
+marker = ["tox.ini", "pyproject.toml", "setup.cfg"]
+description = "tox test ortamları. Bir sonraki `tox` çalıştırmasında yeniden oluşur."
+
+[[rule]]
+id = "pip-cache"
+name = "pip cache"
+category = "Python"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{localappdata}/pip/cache"]
+paths.macos = ["{cache}/pip"]
+paths.linux = ["{cache}/pip"]
+clean_command = "pip cache purge"
+description = "pip'in indirdiği paketlerin önbelleği. Gerektiğinde yeniden indirilir."
+
+[[rule]]
+id = "uv-cache"
+name = "uv cache"
+category = "Python"
+kind = "global"
+safety = "safe"
+paths.windows = ["{localappdata}/uv/cache"]
+paths.unix = ["{cache}/uv"]
+clean_command = "uv cache clean"
+description = "uv paket önbelleği. Gerektiğinde yeniden indirilir."
+
+[[rule]]
+id = "poetry-cache"
+name = "Poetry cache"
+category = "Python"
+kind = "global"
+safety = "safe"
+paths.windows = ["{localappdata}/pypoetry/Cache"]
+paths.unix = ["{cache}/pypoetry"]
+description = "Poetry paket ve sanal ortam önbelleği."
+
+[[rule]]
+id = "conda-pkgs"
+name = "Conda paket cache"
+category = "Python"
+kind = "global"
+safety = "caution"
+paths.windows = ["{home}/miniconda3/pkgs", "{home}/anaconda3/pkgs", "{home}/.conda/pkgs"]
+paths.unix = ["{home}/miniconda3/pkgs", "{home}/anaconda3/pkgs", "{home}/.conda/pkgs"]
+clean_command = "conda clean --all --yes"
+description = "Conda'nın indirdiği paketler. Ortamlar bu paketlere link verebilir; `conda clean --all` güvenli yoldur."
