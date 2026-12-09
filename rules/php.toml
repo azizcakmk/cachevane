@@ -1,0 +1,61 @@
+# PHP ekosistemi: Composer ve Laravel.
+
+[[rule]]
+id = "composer-vendor"
+name = "vendor (Composer)"
+category = "PHP"
+kind = "project"
+safety = "caution"
+verified = true
+dir_name = "vendor"
+marker = ["composer.json"]
+description = "Composer bağımlılıkları. `composer install` ile geri gelir. Bazı projeler vendor'ı git'e commit'ler; git'te takip edilen vendor klasörleri önerilmez."
+
+[[rule]]
+id = "laravel-cache"
+name = "Laravel framework cache"
+category = "PHP"
+kind = "project"
+safety = "safe"
+dir_name = "storage/framework/cache/data"
+marker = ["artisan"]
+contents_only = true
+keep = [".gitignore"]
+description = "Laravel dosya tabanlı cache verisi. `php artisan cache:clear` ile aynı etki. Klasör ve .gitignore korunur."
+
+[[rule]]
+id = "laravel-views"
+name = "Laravel derlenmiş view'lar"
+category = "PHP"
+kind = "project"
+safety = "safe"
+dir_name = "storage/framework/views"
+marker = ["artisan"]
+contents_only = true
+keep = [".gitignore"]
+description = "Derlenmiş Blade şablonları. `php artisan view:clear` ile aynı etki; ilk istekte yeniden derlenir."
+
+[[rule]]
+id = "laravel-logs"
+name = "Laravel logları"
+category = "PHP"
+kind = "project"
+safety = "caution"
+dir_name = "storage/logs"
+marker = ["artisan"]
+contents_only = true
+keep = [".gitignore"]
+description = "Uygulama log dosyaları. Hata ayıklamak için gerekebilir; silinmeden önce bakılması önerilir."
+
+[[rule]]
+id = "composer-cache"
+name = "Composer cache"
+category = "PHP"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{localappdata}/Composer/files", "{localappdata}/Composer/repo", "{localappdata}/Composer/vcs"]
+paths.macos = ["{cache}/composer"]
+paths.linux = ["{cache}/composer"]
+clean_command = "composer clear-cache"
+description = "Composer'ın indirdiği paket arşivleri ve depo bilgisi. Gerektiğinde yeniden indirilir. (Global olarak kurulan paketler etkilenmez.)"

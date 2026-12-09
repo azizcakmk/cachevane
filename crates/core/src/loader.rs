@@ -10,7 +10,11 @@ use std::path::{Path, PathBuf};
 /// `include_str!` dosyanın içeriğini derleme sırasında programın içine koyar;
 /// çalışırken `rules/` klasörüne ihtiyaç kalmaz. Yeni bir kural dosyası
 /// eklendiğinde buraya da bir satır eklenmeli.
-const EMBEDDED: &[(&str, &str)] = &[("node.toml", include_str!("../../../rules/node.toml"))];
+const EMBEDDED: &[(&str, &str)] = &[
+    ("node.toml", include_str!("../../../rules/node.toml")),
+    ("php.toml", include_str!("../../../rules/php.toml")),
+    // Yeni kural dosyaları bu satırın üstüne eklenir.
+];
 
 /// Yüklenen kurallar ve (varsa) kullanıcı kurallarındaki sorunlar.
 #[derive(Debug)]
