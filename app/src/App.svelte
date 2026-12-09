@@ -4,7 +4,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import * as api from "./lib/api";
   import type { Item, Safety, ScanProgress } from "./lib/api";
-  import { errorText, formatAge, formatSize } from "./lib/format";
+  import { errorText, formatAge, formatSize, RECENT_DAYS, SAFETY_HELP } from "./lib/format";
   import CleanDialog from "./CleanDialog.svelte";
   import wordmarkDark from "./assets/wordmark-dark.png";
   import wordmarkLight from "./assets/wordmark-light.png";
@@ -193,13 +193,13 @@
   <main>
     <div class="filters">
       {#each ["safe", "caution", "danger"] as const as level (level)}
-        <label class="chip {level}">
+        <label class="chip {level}" title={SAFETY_HELP[level]}>
           <input type="checkbox" bind:checked={showSafety[level]} />
           {level}
         </label>
       {/each}
-      <label>
-        Older than
+      <label title="Hide items that changed recently">
+        Unused for
         <input type="number" min="0" bind:value={olderThanDays} /> days
       </label>
       <label>
@@ -207,6 +207,11 @@
         <input type="number" min="0" bind:value={minSizeMb} /> MB
       </label>
       <input class="search" type="search" placeholder="Search name or path" bind:value={search} />
+    </div>
+    <div class="legend">
+      {#each ["safe", "caution", "danger"] as const as level (level)}
+        <span><span class="badge {level}">{level}</span> {SAFETY_HELP[level]}</span>
+      {/each}
     </div>
 
     {#if !scanned && !scanning}
@@ -222,6 +227,14 @@
       <div class="empty"><p class="muted">Nothing matches.</p></div>
     {:else}
       <div class="table">
+        <div class="row head" aria-hidden="true">
+          <span></span>
+          <span class="size">Size</span>
+          <span>Safety</span>
+          <span>What it is</span>
+          <span>Last changed</span>
+          <span>Location</span>
+        </div>
         {#each visible.slice(0, rowLimit) as item (item.id)}
           <div
             class="row"
@@ -235,7 +248,7 @@
           >
             <input type="checkbox" checked={selected.has(item.id)} disabled={item.reportOnly} tabindex="-1" />
             <span class="size">{formatSize(item.size)}</span>
-            <span class="badge {item.safety}">{item.safety}</span>
+            <span class="badge {item.safety}" title={SAFETY_HELP[item.safety]}>{item.safety}</span>
             <span class="what">
               <span class="name">
                 {item.name}
@@ -245,7 +258,15 @@
               </span>
               <span class="desc muted">{item.description}</span>
             </span>
-            <span class="age muted">{formatAge(item.ageDays)}</span>
+            <span class="age">
+              <span class="muted">{formatAge(item.ageDays)}</span>
+              {#if item.ageDays !== null && item.ageDays < RECENT_DAYS && !item.reportOnly}
+                <span
+                  class="recent"
+                  title="Changed in the last {RECENT_DAYS} days. You may still be using it; deleting it now means rebuilding or downloading it again."
+                >recently used</span>
+              {/if}
+            </span>
             <span class="path muted" title={item.path}>{item.path}</span>
           </div>
         {/each}
