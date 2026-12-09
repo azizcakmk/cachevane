@@ -120,6 +120,53 @@ mod tests {
         assert!(rules.iter().any(|r| r.id == "node-modules"));
     }
 
+    /// No built-in rule may aim at an AI tool's home folder or at memory,
+    /// instruction or login files. Only specific subfolders are allowed.
+    #[test]
+    fn embedded_rules_never_target_ai_tool_homes_or_personal_files() {
+        use crate::safety::{AI_APP_FOLDERS, AI_TOOL_HOMES, PERSONAL_NAMES};
+        let mut forbidden: Vec<String> = Vec::new();
+        for home in AI_TOOL_HOMES {
+            forbidden.push(format!("{{home}}/{home}"));
+        }
+        for app in AI_APP_FOLDERS {
+            forbidden.push(format!("{{appdata}}/{app}"));
+        }
+
+        for rule in embedded_rules().unwrap() {
+            let paths = &rule.paths;
+            let all = paths
+                .windows
+                .iter()
+                .chain(&paths.macos)
+                .chain(&paths.linux)
+                .chain(&paths.unix);
+            for template in all {
+                let template = template.trim_end_matches('/');
+                assert!(
+                    !forbidden.iter().any(|f| f.eq_ignore_ascii_case(template)),
+                    "rule {} targets a whole AI tool folder: {template}",
+                    rule.id
+                );
+                let last = template.rsplit('/').next().unwrap_or_default();
+                assert!(
+                    !PERSONAL_NAMES.iter().any(|n| n.eq_ignore_ascii_case(last)),
+                    "rule {} targets personal data: {template}",
+                    rule.id
+                );
+            }
+            for pattern in &rule.files {
+                assert!(
+                    !PERSONAL_NAMES
+                        .iter()
+                        .any(|n| n.eq_ignore_ascii_case(pattern)),
+                    "rule {} collects personal files: {pattern}",
+                    rule.id
+                );
+            }
+        }
+    }
+
     #[test]
     fn user_rules_add_and_override() {
         let dir = tempfile::tempdir().unwrap();
