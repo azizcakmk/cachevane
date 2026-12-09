@@ -1,0 +1,26 @@
+name: Bug report
+description: Something went wrong, or a rule matched something it should not
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: If DevSweep deleted or suggested something it should not have, please say so first. Those reports are top priority.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The command you ran and what it printed. Shorten long paths if you like.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: DevSweep version and OS
+      placeholder: devsweep 0.1.0, Windows 11
+    validations:
+      required: true

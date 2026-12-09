@@ -1,0 +1,33 @@
+name: Support a new tool or cache
+description: DevSweep does not know a cache, dependency or build folder yet
+labels: [rule]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool
+      description: Name and version of the tool, e.g. "Bun 1.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Folder paths
+      description: Where the folder is on your machine, e.g. `C:\Users\me\.bun\install\cache`. Replace your user name if you like.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: What happens if it is deleted?
+      description: Is it rebuilt automatically? Can user data be lost? Does the tool have its own clean command?
+    validations:
+      required: true
