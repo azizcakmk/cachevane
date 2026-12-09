@@ -8,6 +8,7 @@ pub mod drives;
 pub mod filter;
 mod git;
 pub mod loader;
+pub mod log;
 pub mod process;
 pub mod rules;
 pub mod safety;
