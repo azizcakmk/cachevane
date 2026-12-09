@@ -4,6 +4,7 @@
 // `mod` = bu klasördeki başka bir dosyayı projeye dahil et (PHP'deki require gibi).
 mod scan;
 mod size;
+pub mod vars;
 pub mod wildcard;
 
 // `pub use` = dışarıya açılan fonksiyonlar. CLI bunları `devsweep_core::...` diye çağırır.
