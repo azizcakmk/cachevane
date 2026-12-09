@@ -1,0 +1,25 @@
+# Container ve sanal makine diskleri.
+# Bunlar ASLA silinmez (report_only): silmek tüm container / dağıtım verisini yok eder.
+# Sadece boyutları gösterilir ve güvenli küçültme yöntemi anlatılır.
+
+[[rule]]
+id = "docker-desktop-disk"
+name = "Docker Desktop disk imajı"
+category = "Container"
+kind = "global"
+safety = "danger"
+verified = true
+report_only = true
+paths.windows = ["{localappdata}/Docker/wsl"]
+paths.macos = ["{home}/Library/Containers/com.docker.docker/Data/vms"]
+description = "Docker'ın tüm image, container ve volume'leri bu disk imajında. Küçültmek için: önce `docker system prune -a` (kullanılmayan her şeyi siler), sonra Docker Desktop > Troubleshoot > 'Clean / Purge data' veya WSL diskini `Optimize-VHD` ile sıkıştırın."
+
+[[rule]]
+id = "wsl-distro-disks"
+name = "WSL dağıtım diskleri"
+category = "Container"
+kind = "global"
+safety = "danger"
+report_only = true
+paths.windows = ["{localappdata}/Packages/CanonicalGroupLimited*/LocalState", "{localappdata}/wsl"]
+description = "WSL Linux dağıtımlarının sanal diskleri (ext4.vhdx). İçinden dosya silmek diski küçültmez; `wsl --shutdown` sonrası `Optimize-VHD` veya `diskpart` ile `compact vdisk` yapılmalı."

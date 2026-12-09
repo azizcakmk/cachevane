@@ -24,6 +24,10 @@ const EMBEDDED: &[(&str, &str)] = &[
         "ai-tools.toml",
         include_str!("../../../rules/ai-tools.toml"),
     ),
+    (
+        "containers.toml",
+        include_str!("../../../rules/containers.toml"),
+    ),
     // Yeni kural dosyaları bu satırın üstüne eklenir.
 ];
 
