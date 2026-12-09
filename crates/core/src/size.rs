@@ -1,3 +1,4 @@
+use crate::cloud;
 use jwalk::WalkDir;
 use std::path::Path;
 
@@ -5,19 +6,36 @@ use std::path::Path;
 ///
 /// - Symlinks and junctions are not followed (jwalk's default), so files
 ///   that live somewhere else are never counted.
+/// - Online-only cloud files/folders (OneDrive) are skipped: they take no
+///   local space, and reading them would download them.
 /// - Unreadable files (permission errors etc.) are skipped silently.
 pub fn dir_size(path: &Path) -> u64 {
     let mut total: u64 = 0;
 
     // skip_hidden(false): jwalk skips names starting with "." by default,
     // but we want to count everything.
-    for entry in WalkDir::new(path).skip_hidden(false) {
+    // process_read_dir: called for every folder jwalk reads; setting
+    // `read_children = None` tells it not to enter that subfolder.
+    let walker = WalkDir::new(path).skip_hidden(false).process_read_dir(
+        |_depth, parent, _state, children| {
+            for entry in children.iter_mut().flatten() {
+                if entry.file_type.is_dir()
+                    && cloud::is_placeholder_path(&parent.join(&entry.file_name))
+                {
+                    entry.read_children = None;
+                }
+            }
+        },
+    );
+
+    for entry in walker {
         // `let Ok(x) = ... else { continue }` → on error, skip this entry.
         let Ok(entry) = entry else { continue };
 
-        // "is a file AND its size could be read" → add it.
+        // "is a file AND its size could be read AND it is stored locally" → add it.
         if entry.file_type().is_file()
             && let Ok(meta) = entry.metadata()
+            && !cloud::is_placeholder(&meta)
         {
             total += meta.len();
         }
@@ -68,5 +86,17 @@ mod tests {
         fs::write(dir.path().join("sub/.hidden"), vec![0u8; 25]).unwrap();
 
         assert_eq!(dir_size(dir.path()), 175);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn skips_cloud_placeholder_files() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("local.txt"), vec![0u8; 10]).unwrap();
+        let cloud_file = dir.path().join("cloud.txt");
+        fs::write(&cloud_file, vec![0u8; 500]).unwrap();
+        crate::cloud::tests::set_offline(&cloud_file);
+
+        assert_eq!(dir_size(dir.path()), 10);
     }
 }

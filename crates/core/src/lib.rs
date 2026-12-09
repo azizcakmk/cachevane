@@ -2,6 +2,7 @@
 //! The CLI and the desktop app are thin layers on top of this library.
 
 // `mod` includes another file of this folder in the crate.
+pub mod cloud;
 pub mod loader;
 pub mod rules;
 mod scan;

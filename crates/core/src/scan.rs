@@ -1,5 +1,6 @@
 //! Scanning: finds folders/files that rules say can be cleaned. Never deletes anything.
 
+use crate::cloud;
 use crate::rules::{Kind, Rule};
 use crate::size::dir_size;
 use crate::vars::Vars;
@@ -158,6 +159,7 @@ fn should_skip(parent: &Path, name: &str, home: Option<&Path>) -> bool {
 ///
 /// - Matched folders are not entered (nested node_modules are not counted twice).
 /// - Symlinks / junctions are not followed.
+/// - Online-only cloud folders (OneDrive) are not entered (that would download them).
 /// - If several rules match a folder, the first one in the list wins.
 pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
     let project_rules: Vec<Rule> = rules
@@ -178,6 +180,7 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
                 }
                 let name = entry.file_name.to_string_lossy();
                 if should_skip(parent, &name, home.as_deref())
+                    || cloud::is_placeholder_path(&parent.join(&entry.file_name))
                     || find_rule(&walk_rules, parent, &name).is_some()
                 {
                     entry.read_children = None;
@@ -375,10 +378,13 @@ fn global_item(rule: Rule, path: PathBuf) -> Item {
 fn find_files(dir: &Path, rule: &Rule) -> Vec<Entry> {
     let exclude = rule.exclude_dirs.clone();
     let walker = WalkDir::new(dir).skip_hidden(false).process_read_dir(
-        move |_depth, _parent, _state, children| {
+        move |_depth, parent, _state, children| {
             for entry in children.iter_mut().flatten() {
                 let name = entry.file_name.to_string_lossy();
-                if entry.file_type.is_dir() && exclude.iter().any(|p| wildcard::matches(p, &name)) {
+                let excluded = exclude.iter().any(|p| wildcard::matches(p, &name));
+                if entry.file_type.is_dir()
+                    && (excluded || cloud::is_placeholder_path(&parent.join(&entry.file_name)))
+                {
                     entry.read_children = None;
                 }
             }
@@ -397,6 +403,9 @@ fn find_files(dir: &Path, rule: &Rule) -> Vec<Entry> {
         let Ok(meta) = entry.metadata() else {
             continue;
         };
+        if cloud::is_placeholder(&meta) {
+            continue;
+        }
         let modified = meta.modified().ok();
         if is_too_new(modified, rule.min_age_days) {
             continue;
@@ -429,8 +438,8 @@ fn list_contents(dir: &Path, rule: &Rule) -> Vec<Entry> {
         let Ok(meta) = std::fs::symlink_metadata(child.path()) else {
             continue;
         };
-        if meta.file_type().is_symlink() {
-            continue; // never touch links
+        if meta.file_type().is_symlink() || cloud::is_placeholder(&meta) {
+            continue; // never touch links or online-only cloud files
         }
         let modified = meta.modified().ok();
         if is_too_new(modified, rule.min_age_days) {
