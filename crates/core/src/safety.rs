@@ -108,8 +108,12 @@ fn protected_trees() -> Vec<PathBuf> {
             "/lib64",
             "/boot",
             "/opt",
-            "/var",
-            "/private",
+            // Not all of /var or /private: on macOS the user's temp folder lives
+            // in /private/var/folders. Only their system parts are protected.
+            "/private/etc",
+            "/private/var/db",
+            "/var/lib",
+            "/var/log",
         ] {
             trees.push(PathBuf::from(dir));
         }
