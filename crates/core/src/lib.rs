@@ -2,6 +2,7 @@
 //! CLI ve Tauri arayüzü bu kütüphaneyi kullanır; kendileri iş mantığı içermez.
 
 // `mod` = bu klasördeki başka bir dosyayı projeye dahil et (PHP'deki require gibi).
+pub mod rules;
 mod scan;
 mod size;
 pub mod vars;
