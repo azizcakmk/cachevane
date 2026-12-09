@@ -10,5 +10,5 @@ pub mod vars;
 pub mod wildcard;
 
 // `pub use` = dışarıya açılan fonksiyonlar. CLI bunları `devsweep_core::...` diye çağırır.
-pub use scan::{Found, ScanResult, find_node_modules};
+pub use scan::{Entry, Item, ScanResult, scan_projects};
 pub use size::{dir_size, format_size};

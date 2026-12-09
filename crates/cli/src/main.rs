@@ -2,7 +2,7 @@
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
-use devsweep_core::{find_node_modules, format_size};
+use devsweep_core::{format_size, loader, scan_projects};
 use std::path::{Path, PathBuf};
 
 // `#[derive(Parser)]` → clap bu struct'a bakıp argüman okuma kodunu kendisi üretir.
@@ -18,7 +18,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Klasör altındaki node_modules klasörlerini bulur ve boyutlarını listeler (hiçbir şey silmez).
+    /// Klasör altındaki proje klasörlerini (node_modules, target, vendor…) bulur ve listeler (hiçbir şey silmez).
     Scan {
         /// Taranacak klasör
         path: PathBuf,
@@ -39,23 +39,29 @@ fn scan(path: &Path) -> Result<()> {
         bail!("Klasör bulunamadı: {}", path.display());
     }
 
+    let loaded = loader::load_rules()?;
     println!("Taranıyor: {}\n", path.display());
-    let result = find_node_modules(path);
+    let result = scan_projects(path, &loaded.rules);
 
-    if result.found.is_empty() {
-        println!("Hiç node_modules bulunamadı.");
+    if result.items.is_empty() {
+        println!("Temizlenebilecek bir şey bulunamadı.");
     }
 
     let mut total: u64 = 0;
-    for item in &result.found {
+    for item in &result.items {
         // {:>10} → 10 karakter genişliğinde sağa yasla, boyutlar alt alta hizalı dursun.
-        println!("{:>10}   {}", format_size(item.size), item.path.display());
+        println!(
+            "{:>10}   {:<22} {}",
+            format_size(item.size),
+            item.rule.name,
+            item.path.display()
+        );
         total += item.size;
     }
 
     println!(
         "\nToplam: {} klasör, {}",
-        result.found.len(),
+        result.items.len(),
         format_size(total)
     );
     if result.errors > 0 {
