@@ -11,7 +11,9 @@ use std::path::{Component, Path, PathBuf};
 /// Refused when:
 /// - the path is relative, missing, or a symlink / junction / other reparse point,
 /// - it is not inside `root` (after resolving `..` and links),
-/// - it is a protected folder (disk root, home, system folders …).
+/// - it is a protected folder (disk root, home, system folders …),
+/// - it is an AI tool's home folder, or its memory, instructions or login files,
+/// - it holds the running Cachevane program itself.
 pub fn check_deletable(target: &Path, root: &Path) -> Result<()> {
     if !target.is_absolute() {
         bail!("refusing relative path {}", target.display());
@@ -40,7 +42,106 @@ pub fn check_deletable(target: &Path, root: &Path) -> Result<()> {
     if is_protected(&real_target) {
         bail!("refusing protected folder {}", target.display());
     }
+    if is_ai_tool_data(&real_target) {
+        bail!(
+            "refusing {}: AI tool memory, instructions or login",
+            target.display()
+        );
+    }
+    if contains_this_program(&real_target) {
+        bail!(
+            "refusing {}: Cachevane itself runs from it",
+            target.display()
+        );
+    }
     Ok(())
+}
+
+/// Home folders of AI coding tools. They mix caches with settings, logins and
+/// memory, so only rules for specific subfolders may clean inside them.
+pub(crate) const AI_TOOL_HOMES: &[&str] = &[
+    ".claude",
+    ".gemini",
+    ".codex",
+    ".cursor",
+    ".windsurf",
+    ".codeium",
+    ".continue",
+    ".copilot",
+    ".aider",
+    ".ollama",
+    ".lmstudio",
+];
+
+/// Same, for app folders under the config dir (AppData\Roaming on Windows).
+pub(crate) const AI_APP_FOLDERS: &[&str] = &[
+    "Claude",
+    "Cursor",
+    "Cursor/User",
+    "Code",
+    "Code/User",
+    "Windsurf",
+    "Windsurf/User",
+    "Antigravity",
+    "Antigravity/User",
+];
+
+/// Files and folders that hold what a user wrote or their login.
+/// Never deleted, wherever they are found.
+pub(crate) const PERSONAL_NAMES: &[&str] = &[
+    "memory",
+    "CLAUDE.md",
+    "CLAUDE.local.md",
+    "GEMINI.md",
+    "AGENTS.md",
+    ".credentials.json",
+    "credentials.json",
+    "auth.json",
+    "oauth_creds.json",
+    "settings.json",
+    "settings.local.json",
+];
+
+/// True for AI tool home folders, and for memory / instruction / login files.
+fn is_ai_tool_data(real_path: &Path) -> bool {
+    let name_is_personal = real_path.file_name().is_some_and(|name| {
+        let name = name.to_string_lossy();
+        PERSONAL_NAMES.iter().any(|p| p.eq_ignore_ascii_case(&name))
+    });
+    if name_is_personal {
+        return true;
+    }
+
+    // Anything inside a `memory` folder of an AI tool home (~/.claude/projects/x/memory/…).
+    let names: Vec<String> = real_path
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+        .collect();
+    let in_ai_home = names.iter().any(|n| AI_TOOL_HOMES.contains(&n.as_str()));
+    if in_ai_home && names.iter().any(|n| n == "memory") {
+        return true;
+    }
+
+    let mut homes: Vec<PathBuf> = Vec::new();
+    if let Some(home) = dirs::home_dir() {
+        homes.extend(AI_TOOL_HOMES.iter().map(|d| home.join(d)));
+    }
+    if let Some(config) = dirs::config_dir() {
+        homes.extend(AI_APP_FOLDERS.iter().map(|d| config.join(d)));
+    }
+    canonical_list(homes).iter().any(|p| real_path == p)
+}
+
+/// True if the running Cachevane program lives inside `path`, so deleting it
+/// would delete Cachevane itself (for example a `target` folder while developing).
+pub fn contains_this_program(path: &Path) -> bool {
+    let Ok(exe) = std::env::current_exe().and_then(std::fs::canonicalize) else {
+        return false;
+    };
+    let Ok(path) = std::fs::canonicalize(path) else {
+        return false;
+    };
+    exe.starts_with(path)
 }
 
 /// Folders that are never deleted, whatever a rule says.
@@ -197,6 +298,53 @@ mod tests {
                 assert!(is_protected(&windows));
             }
         }
+    }
+
+    #[test]
+    fn refuses_ai_memory_instructions_and_logins() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join(".claude/projects/my-app");
+        fs::create_dir_all(project.join("memory")).unwrap();
+        fs::write(project.join("memory/notes.md"), "keep").unwrap();
+        fs::write(project.join("session.jsonl"), "{}").unwrap();
+        for name in [
+            "CLAUDE.md",
+            "GEMINI.md",
+            "AGENTS.md",
+            "auth.json",
+            "settings.json",
+        ] {
+            fs::write(dir.path().join(name), "keep").unwrap();
+            assert!(
+                check_deletable(&dir.path().join(name), dir.path()).is_err(),
+                "{name}"
+            );
+        }
+        assert!(check_deletable(&project.join("memory"), dir.path()).is_err());
+        assert!(check_deletable(&project.join("memory/notes.md"), dir.path()).is_err());
+        // Session logs next to the memory folder are still allowed.
+        assert!(check_deletable(&project.join("session.jsonl"), dir.path()).is_ok());
+    }
+
+    #[test]
+    fn protects_ai_tool_home_folders() {
+        let home = dirs::home_dir().unwrap();
+        for tool in [".claude", ".gemini", ".codex", ".cursor"] {
+            let path = home.join(tool);
+            if let Ok(real) = std::fs::canonicalize(&path) {
+                assert!(is_ai_tool_data(&real), "{tool}");
+            }
+        }
+    }
+
+    #[test]
+    fn refuses_folder_holding_this_program() {
+        let exe = std::env::current_exe().unwrap();
+        let folder = exe.parent().unwrap();
+        assert!(contains_this_program(folder));
+        assert!(check_deletable(folder, folder).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!contains_this_program(dir.path()));
     }
 
     #[test]

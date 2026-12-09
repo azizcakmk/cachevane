@@ -89,6 +89,7 @@ kind = "global"
 safety = "danger"
 paths.windows = ["{home}/.codex/sessions"]
 paths.unix = ["{home}/.codex/sessions"]
+requires_closed = ["codex.exe", "codex"]
 description = "OpenAI Codex CLI session logs. Settings are not affected. Always moved to the trash."
 
 # ---------- Local models ----------

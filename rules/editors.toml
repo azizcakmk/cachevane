@@ -45,12 +45,12 @@ id = "vscode-workspace-storage"
 name = "VS Code workspace data"
 category = "Editors"
 kind = "global"
-safety = "caution"
+safety = "danger"
 verified = true
 paths.windows = ["{appdata}/Code/User/workspaceStorage"]
 paths.unix = ["{appdata}/Code/User/workspaceStorage"]
 requires_closed = ["Code.exe", "Code", "code"]
-description = "Extension data for every opened folder (language server indexes etc.). Can grow large for old projects. Deleting resets open tabs, per-workspace extension state and local history."
+description = "Extension data for every opened folder (language server indexes etc.). Also holds AI chat history (GitHub Copilot Chat and similar) and local file history. Deleting resets open tabs and per-workspace state. Always moved to the trash."
 
 # ---------- Cursor ----------
 
@@ -70,11 +70,11 @@ id = "cursor-workspace-storage"
 name = "Cursor workspace data"
 category = "Editors"
 kind = "global"
-safety = "caution"
+safety = "danger"
 paths.windows = ["{appdata}/Cursor/User/workspaceStorage"]
 paths.unix = ["{appdata}/Cursor/User/workspaceStorage"]
 requires_closed = ["Cursor.exe", "Cursor"]
-description = "Extension and chat data for every opened folder. Deleting resets per-workspace state."
+description = "Extension data and Cursor AI chat history for every opened folder. Deleted chats cannot be restored from Cursor. Always moved to the trash."
 
 # ---------- Antigravity ----------
 
