@@ -16,6 +16,7 @@ const EMBEDDED: &[(&str, &str)] = &[
     ("python.toml", include_str!("../../../rules/python.toml")),
     ("dotnet.toml", include_str!("../../../rules/dotnet.toml")),
     ("jvm.toml", include_str!("../../../rules/jvm.toml")),
+    ("rust.toml", include_str!("../../../rules/rust.toml")),
     // Yeni kural dosyaları bu satırın üstüne eklenir.
 ];
 

@@ -1,0 +1,33 @@
+# Rust ekosistemi.
+
+[[rule]]
+id = "cargo-target"
+name = "target (Cargo)"
+category = "Rust"
+kind = "project"
+safety = "safe"
+verified = true
+dir_name = "target"
+marker = ["Cargo.toml"]
+description = "Cargo derleme çıktısı. `cargo build` ile yeniden oluşur (büyük projelerde uzun sürebilir)."
+
+[[rule]]
+id = "cargo-registry"
+name = "Cargo registry"
+category = "Rust"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{home}/.cargo/registry"]
+paths.unix = ["{home}/.cargo/registry"]
+description = "crates.io'dan indirilen paketlerin önbelleği. Gerektiğinde yeniden indirilir."
+
+[[rule]]
+id = "cargo-git"
+name = "Cargo git bağımlılıkları"
+category = "Rust"
+kind = "global"
+safety = "safe"
+paths.windows = ["{home}/.cargo/git"]
+paths.unix = ["{home}/.cargo/git"]
+description = "Git'ten çekilen bağımlılıkların önbelleği. Gerektiğinde yeniden indirilir."
