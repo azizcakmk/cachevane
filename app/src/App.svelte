@@ -6,6 +6,8 @@
   import type { Item, Safety, ScanProgress } from "./lib/api";
   import { errorText, formatAge, formatSize } from "./lib/format";
   import CleanDialog from "./CleanDialog.svelte";
+  import wordmarkDark from "./assets/wordmark-dark.png";
+  import wordmarkLight from "./assets/wordmark-light.png";
 
   // ---- state ------------------------------------------------------------
   let items = $state<Item[]>([]);
@@ -134,7 +136,7 @@
 <div class="app">
   <header>
     <div class="brand">
-      <strong>Cachevane</strong>
+      <img src={theme === "dark" ? wordmarkLight : wordmarkDark} alt="Cachevane" height="22" />
       <span class="muted">{ruleCount} rules · offline</span>
     </div>
     <div class="total">

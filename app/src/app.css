@@ -125,10 +125,12 @@ header {
 .brand {
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 
-.brand strong {
-  font-size: 18px;
+.brand img {
+  display: block;
+  width: auto;
 }
 
 .total {
