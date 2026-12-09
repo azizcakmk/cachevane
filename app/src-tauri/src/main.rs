@@ -17,6 +17,7 @@ fn main() {
         .manage(commands::AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::load_rules,
+            commands::history,
             commands::scan,
             commands::preview,
             commands::clean,
