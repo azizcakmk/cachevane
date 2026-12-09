@@ -217,6 +217,8 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
         .into_iter()
         .map(|(index, path)| project_item(project_rules[index].clone(), path, root))
         .filter(|item| item.size > 0)
+        // Never suggest the folder Cachevane itself runs from.
+        .filter(|item| !crate::safety::contains_this_program(&item.path))
         .collect();
     let (items, tracked_skipped) = drop_git_tracked(items);
 
@@ -373,7 +375,7 @@ pub fn scan_global(rules: &[Rule], vars: &Vars) -> ScanResult {
                     continue;
                 }
                 let item = global_item(rule.clone(), path);
-                if item.size > 0 {
+                if item.size > 0 && !crate::safety::contains_this_program(&item.path) {
                     result.items.push(item);
                 }
             }
