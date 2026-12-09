@@ -1,6 +1,7 @@
 //! Scanning: finds folders/files that rules say can be cleaned. Never deletes anything.
 
 use crate::cloud;
+use crate::git;
 use crate::rules::{Kind, Rule};
 use crate::size::dir_size;
 use crate::vars::Vars;
@@ -51,6 +52,8 @@ pub struct ScanResult {
     pub items: Vec<Item>,
     /// Number of folders that could not be read (permission errors etc.).
     pub errors: usize,
+    /// Number of matches left out because git tracks files in them.
+    pub tracked_skipped: usize,
 }
 
 impl ScanResult {
@@ -58,6 +61,7 @@ impl ScanResult {
     pub fn merge(&mut self, other: ScanResult) {
         self.items.extend(other.items);
         self.errors += other.errors;
+        self.tracked_skipped += other.tracked_skipped;
         self.sort();
     }
 
@@ -209,16 +213,56 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
         }
     }
 
+    let items: Vec<Item> = candidates
+        .into_iter()
+        .map(|(index, path)| project_item(project_rules[index].clone(), path, root))
+        .filter(|item| item.size > 0)
+        .collect();
+    let (items, tracked_skipped) = drop_git_tracked(items);
+
     let mut result = ScanResult {
-        items: candidates
-            .into_iter()
-            .map(|(index, path)| project_item(project_rules[index].clone(), path, root))
-            .filter(|item| item.size > 0)
-            .collect(),
+        items,
         errors,
+        tracked_skipped,
     };
     result.sort();
     result
+}
+
+/// Leaves out anything git tracks: whole items, or single entries of partial
+/// items (e.g. a committed log file inside Laravel's storage/logs).
+/// Returns the remaining items and how many items were dropped.
+fn drop_git_tracked(items: Vec<Item>) -> (Vec<Item>, usize) {
+    let mut to_check = Vec::new();
+    for item in &items {
+        if item.is_partial() {
+            to_check.extend(item.entries.iter().map(|e| e.path.clone()));
+        } else {
+            to_check.push(item.path.clone());
+        }
+    }
+    let tracked = git::tracked_paths(&to_check);
+    if tracked.is_empty() {
+        return (items, 0);
+    }
+
+    let mut kept = Vec::new();
+    let mut dropped = 0;
+    for mut item in items {
+        if item.is_partial() {
+            item.entries.retain(|e| !tracked.contains(&e.path));
+            item.size = item.entries.iter().map(|e| e.size).sum();
+            if item.entries.is_empty() {
+                dropped += 1;
+                continue;
+            }
+        } else if tracked.contains(&item.path) {
+            dropped += 1;
+            continue;
+        }
+        kept.push(item);
+    }
+    (kept, dropped)
 }
 
 /// Index of the first rule that matches folder `parent/name`.
@@ -590,6 +634,37 @@ description = "x"
 
         assert_eq!(result.items.len(), 1);
         assert_eq!(result.items[0].path, real);
+    }
+
+    #[test]
+    fn leaves_out_git_tracked_folders() {
+        let git_ok = std::process::Command::new("git")
+            .arg("--version")
+            .output()
+            .is_ok();
+        if !git_ok {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let tracked = node_project(dir.path(), "committed", 10);
+        let normal = node_project(dir.path(), "normal", 10);
+        let run = |args: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(dir.path())
+                .args(args)
+                .output()
+                .unwrap()
+        };
+        run(&["init", "-q"]);
+        run(&["add", "committed/node_modules/lodash/index.js"]);
+
+        let result = scan_projects(dir.path(), &rules());
+
+        assert_eq!(result.items.len(), 1);
+        assert_eq!(result.items[0].path, normal);
+        assert_eq!(result.tracked_skipped, 1);
+        assert!(result.items.iter().all(|i| i.path != tracked));
     }
 
     #[test]

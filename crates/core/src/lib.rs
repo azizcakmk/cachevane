@@ -3,6 +3,7 @@
 
 // `mod` includes another file of this folder in the crate.
 pub mod cloud;
+mod git;
 pub mod loader;
 pub mod rules;
 mod scan;
