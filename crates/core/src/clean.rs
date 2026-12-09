@@ -209,15 +209,8 @@ fn run_command(command: &str) -> Result<()> {
 fn delete(path: &Path, method: Method) -> Result<()> {
     match method {
         Method::Trash => trash::delete(path)?,
-        Method::Permanent => {
-            // remove_dir_all does not follow links inside the folder; it
-            // removes the link itself.
-            if std::fs::symlink_metadata(path)?.is_dir() {
-                std::fs::remove_dir_all(path)?;
-            } else {
-                std::fs::remove_file(path)?;
-            }
-        }
+        // Parallel; links inside the folder are removed, never followed.
+        Method::Permanent => crate::remove::remove_tree(path)?,
     }
     Ok(())
 }
