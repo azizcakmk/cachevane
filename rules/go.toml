@@ -1,4 +1,4 @@
-# Go ekosistemi.
+# Go ecosystem.
 
 [[rule]]
 id = "go-mod-cache"
@@ -9,7 +9,7 @@ safety = "caution"
 paths.windows = ["{home}/go/pkg/mod"]
 paths.unix = ["{home}/go/pkg/mod"]
 clean_command = "go clean -modcache"
-description = "İndirilen Go modülleri. Silinirse build sırasında yeniden indirilir."
+description = "Downloaded Go modules. Downloaded again during the next build."
 
 [[rule]]
 id = "go-build-cache"
@@ -20,4 +20,4 @@ safety = "safe"
 paths.windows = ["{localappdata}/go-build"]
 paths.unix = ["{cache}/go-build"]
 clean_command = "go clean -cache"
-description = "Go derleme önbelleği. Bir sonraki build'de yeniden oluşur."
+description = "Go build cache. Rebuilt on the next build."
