@@ -144,7 +144,7 @@
       </label>
       <label class="option">
         <input type="checkbox" bind:checked={skipCommands} />
-        Delete folders instead of running the tools' own clean commands
+        Skip tool commands (npm cache clean, composer clear-cache …) and delete the folders directly
       </label>
 
       {#if dangerItems.length > 0}
