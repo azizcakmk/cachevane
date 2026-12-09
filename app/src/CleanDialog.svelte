@@ -1,7 +1,8 @@
 <script lang="ts">
   import * as api from "./lib/api";
-  import type { CleanReport, Item, PreviewRow } from "./lib/api";
-  import { errorText, formatSize } from "./lib/format";
+  import { onMount } from "svelte";
+  import type { CleanProgress, CleanReport, Item, PreviewRow } from "./lib/api";
+  import { errorText, formatDuration, formatSize } from "./lib/format";
 
   interface Props {
     generation: number;
@@ -21,6 +22,14 @@
   let busy = $state(false);
   let problem = $state<string | null>(null);
   let report = $state<CleanReport | null>(null);
+  let progress = $state<CleanProgress | null>(null);
+
+  onMount(() => {
+    const stop = api.onCleanProgress((p) => (progress = p));
+    return () => {
+      stop.then((unlisten) => unlisten());
+    };
+  });
 
   const byId = $derived(new Map(items.map((i) => [i.id, i])));
   const ready = $derived(rows.filter((r) => r.how !== "blocked"));
@@ -84,7 +93,10 @@
 <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && !busy && onClose()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
     {#if report}
-      <h2 id="dialog-title">Freed {formatSize(report.freed)}</h2>
+      <h2 id="dialog-title">
+        Freed {formatSize(report.freed)}
+        <span class="muted small">in {formatDuration(report.elapsedMs)}</span>
+      </h2>
       <div class="list">
         {#each report.outcomes as outcome (outcome.id)}
           <div class="line">
@@ -141,6 +153,7 @@
       <label class="option">
         <input type="checkbox" bind:checked={preferTrash} />
         Move everything to the trash instead of deleting permanently
+        <span class="muted">(slower, and space is freed only when the trash is emptied)</span>
       </label>
       <label class="option">
         <input type="checkbox" bind:checked={skipCommands} />
@@ -163,6 +176,16 @@
       {/if}
 
       {#if problem}<div class="error-text">{problem}</div>{/if}
+
+      {#if busy && progress}
+        <div class="clean-progress">
+          <div class="bar"><div style="width: {(progress.done / progress.total) * 100}%"></div></div>
+          <div class="muted small">
+            {progress.done} of {progress.total} done · {formatSize(progress.freed)} freed
+          </div>
+          <div class="path muted">{progress.current}</div>
+        </div>
+      {/if}
 
       <div class="buttons">
         <button onclick={onClose} disabled={busy}>Cancel</button>

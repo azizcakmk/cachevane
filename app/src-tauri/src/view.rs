@@ -62,6 +62,7 @@ pub struct ScanResponse {
     pub items: Vec<ItemView>,
     pub errors: usize,
     pub tracked_skipped: usize,
+    pub elapsed_ms: u64,
 }
 
 /// Progress message sent while scanning (event "scan-progress").
@@ -131,5 +132,18 @@ impl OutcomeView {
 pub struct CleanReport {
     pub outcomes: Vec<OutcomeView>,
     pub freed: u64,
+    pub elapsed_ms: u64,
     pub log_path: Option<String>,
+}
+
+/// Progress message sent while cleaning (event "clean-progress").
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanProgress {
+    /// Items finished so far.
+    pub done: usize,
+    pub total: usize,
+    pub freed: u64,
+    /// The folder being cleaned now.
+    pub current: String,
 }

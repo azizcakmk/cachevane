@@ -26,6 +26,7 @@ export interface ScanResponse {
   items: Item[];
   errors: number;
   trackedSkipped: number;
+  elapsedMs: number;
 }
 
 export interface ScanProgress {
@@ -64,7 +65,15 @@ export interface Outcome {
 export interface CleanReport {
   outcomes: Outcome[];
   freed: number;
+  elapsedMs: number;
   logPath: string | null;
+}
+
+export interface CleanProgress {
+  done: number;
+  total: number;
+  freed: number;
+  current: string;
 }
 
 export interface ScanRequest {
@@ -86,6 +95,9 @@ export const clean = (
   choices: CleanChoices,
   confirmDanger: boolean,
 ) => invoke<CleanReport>("clean", { generation, ids, choices, confirmDanger });
+
+export const onCleanProgress = (handler: (progress: CleanProgress) => void): Promise<UnlistenFn> =>
+  listen<CleanProgress>("clean-progress", (event) => handler(event.payload));
 
 export const onScanProgress = (handler: (progress: ScanProgress) => void): Promise<UnlistenFn> =>
   listen<ScanProgress>("scan-progress", (event) => handler(event.payload));

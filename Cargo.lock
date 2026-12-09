@@ -283,6 +283,7 @@ dependencies = [
  "dirs",
  "humantime",
  "jwalk",
+ "rayon",
  "serde",
  "sysinfo",
  "tempfile",

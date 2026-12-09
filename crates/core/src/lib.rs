@@ -10,6 +10,7 @@ mod git;
 pub mod loader;
 pub mod log;
 pub mod process;
+mod remove;
 pub mod rules;
 pub mod safety;
 mod scan;

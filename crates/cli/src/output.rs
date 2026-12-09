@@ -3,7 +3,7 @@
 use cachevane_core::clean::{Cleaner, Method, Outcome};
 use cachevane_core::rules::{Rule, Safety};
 use cachevane_core::{Item, ScanResult, format_size};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 /// Prints problems found in the user's own rule files.
 pub fn print_warnings(warnings: &[String]) {
@@ -213,11 +213,15 @@ pub fn print_outcome(outcome: &Outcome) {
 }
 
 /// Totals after cleaning.
-pub fn print_clean_summary(outcomes: &[Outcome]) {
+pub fn print_clean_summary(outcomes: &[Outcome], elapsed: Duration) {
     let freed: u64 = outcomes.iter().map(|o| o.freed).sum();
     let problems: usize = outcomes.iter().map(|o| o.errors.len()).sum();
     println!();
-    println!("Done: {} cleaned.", format_size(freed));
+    println!(
+        "Done: {} cleaned in {}.",
+        format_size(freed),
+        format_duration(elapsed)
+    );
     if outcomes
         .iter()
         .any(|o| o.method == Method::Trash && o.freed > 0)
@@ -226,5 +230,16 @@ pub fn print_clean_summary(outcomes: &[Outcome]) {
     }
     if problems > 0 {
         println!("{problems} files or folders could not be deleted (in use or no permission).");
+    }
+}
+
+/// 850 ms → "0.9 s", 75 s → "1 min 15 s".
+pub fn format_duration(elapsed: Duration) -> String {
+    let secs = elapsed.as_secs_f64();
+    if secs < 60.0 {
+        format!("{secs:.1} s")
+    } else {
+        let whole = elapsed.as_secs();
+        format!("{} min {} s", whole / 60, whole % 60)
     }
 }
