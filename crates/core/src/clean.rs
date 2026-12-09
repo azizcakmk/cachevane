@@ -5,8 +5,10 @@ use crate::rules::Safety;
 use crate::safety;
 use crate::scan::Item;
 use crate::size::dir_size;
-use anyhow::Result;
+use anyhow::{Result, bail};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// How something is deleted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +44,8 @@ pub fn method_for(safety: Safety, prefer_trash: bool) -> Method {
 pub struct CleanOptions {
     /// Move everything to the trash instead of deleting permanently.
     pub prefer_trash: bool,
+    /// Never run a rule's `clean_command`; delete the folder instead.
+    pub skip_commands: bool,
 }
 
 /// What happened to one item.
@@ -52,6 +56,8 @@ pub struct Outcome {
     pub method: Method,
     /// Bytes freed (or moved to the trash).
     pub freed: u64,
+    /// The rule's clean command, if it was used instead of deleting.
+    pub command: Option<String>,
     /// Why nothing was done, if the item was skipped as a whole.
     pub skipped: Option<String>,
     /// Problems with single files or folders (in use, permission …).
@@ -62,11 +68,28 @@ pub struct Outcome {
 pub struct Cleaner {
     options: CleanOptions,
     processes: RunningProcesses,
+    /// Commands already run in this session and whether they worked.
+    /// Several items can share one command (Composer's three cache folders).
+    commands_run: HashMap<String, bool>,
 }
 
 impl Cleaner {
     pub fn new(options: CleanOptions, processes: RunningProcesses) -> Self {
-        Cleaner { options, processes }
+        Cleaner {
+            options,
+            processes,
+            commands_run: HashMap::new(),
+        }
+    }
+
+    /// The command that will be run instead of deleting `item`, if any.
+    /// Commands delete permanently, so they are not used when the trash is wanted.
+    pub fn command_for(&self, item: &Item) -> Option<String> {
+        if self.options.skip_commands || item.is_partial() || self.method(item) != Method::Permanent
+        {
+            return None;
+        }
+        item.rule.clean_command.clone()
     }
 
     /// Apps that must be closed before `item` can be cleaned but are running.
@@ -86,6 +109,7 @@ impl Cleaner {
             path: item.path.clone(),
             method: self.method(item),
             freed: 0,
+            command: None,
             skipped: None,
             errors: Vec::new(),
         };
@@ -98,6 +122,33 @@ impl Cleaner {
         if !running.is_empty() {
             outcome.skipped = Some(format!("close {} first", running.join(", ")));
             return outcome;
+        }
+
+        // The tool's own clean command is preferred when there is one.
+        if let Some(command) = self.command_for(item) {
+            let worked = match self.commands_run.get(&command) {
+                Some(result) => *result,
+                None => {
+                    let result = run_command(&command);
+                    if let Err(e) = &result {
+                        outcome.errors.push(format!(
+                            "`{command}` failed ({e:#}), deleting the folder instead"
+                        ));
+                    }
+                    self.commands_run.insert(command.clone(), result.is_ok());
+                    result.is_ok()
+                }
+            };
+            if worked {
+                let left = if item.path.exists() {
+                    dir_size(&item.path)
+                } else {
+                    0
+                };
+                outcome.freed = item.size.saturating_sub(left);
+                outcome.command = Some(command);
+                return outcome;
+            }
         }
 
         // What to delete: the listed entries, or the whole folder.
@@ -130,6 +181,28 @@ impl Cleaner {
         }
         outcome
     }
+}
+
+/// Runs a rule's clean command through the system shell.
+fn run_command(command: &str) -> Result<()> {
+    let mut shell = if cfg!(windows) {
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/C", command]);
+        cmd
+    } else {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", command]);
+        cmd
+    };
+    crate::git::hide_console_window(&mut shell);
+
+    let output = shell.output()?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let first_line = stderr.lines().next().unwrap_or("").trim();
+        bail!("exit code {:?} {first_line}", output.status.code());
+    }
+    Ok(())
 }
 
 /// Deletes one file or folder with the given method.
@@ -175,6 +248,28 @@ safety = "safe"
 paths.windows = ["{home}/c"]
 paths.unix = ["{home}/c"]
 requires_closed = ["Code.exe"]
+description = "x"
+
+[[rule]]
+id = "with-command"
+name = "with command"
+category = "Test"
+kind = "global"
+safety = "safe"
+paths.windows = ["{home}/w"]
+paths.unix = ["{home}/w"]
+clean_command = "exit 0"
+description = "x"
+
+[[rule]]
+id = "failing-command"
+name = "failing command"
+category = "Test"
+kind = "global"
+safety = "safe"
+paths.windows = ["{home}/f"]
+paths.unix = ["{home}/f"]
+clean_command = "exit 3"
 description = "x"
 
 [[rule]]
@@ -316,6 +411,54 @@ description = "x"
 
         assert!(outcome.skipped.unwrap().contains("Code.exe"));
         assert!(cache.exists());
+    }
+
+    #[test]
+    fn prefers_clean_command() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("w");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join("a"), vec![0u8; 5]).unwrap();
+        let it = item("with-command", cache.clone(), cache.clone(), 5, vec![]);
+
+        let outcome = cleaner(&[]).clean(&it);
+
+        assert_eq!(outcome.command.as_deref(), Some("exit 0"));
+        assert!(cache.exists()); // the command ran, the folder was not deleted
+        assert_eq!(outcome.freed, 0); // "exit 0" removes nothing
+    }
+
+    #[test]
+    fn failing_command_falls_back_to_delete() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("f");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join("a"), vec![0u8; 5]).unwrap();
+        let it = item("failing-command", cache.clone(), cache.clone(), 5, vec![]);
+
+        let outcome = cleaner(&[]).clean(&it);
+
+        assert!(outcome.command.is_none());
+        assert_eq!(outcome.errors.len(), 1);
+        assert_eq!(outcome.freed, 5);
+        assert!(!cache.exists());
+    }
+
+    #[test]
+    fn no_command_when_trash_is_preferred() {
+        let options = CleanOptions {
+            prefer_trash: true,
+            ..Default::default()
+        };
+        let cleaner = Cleaner::new(options, RunningProcesses::from_names(&[]));
+        let it = item(
+            "with-command",
+            PathBuf::from("/x"),
+            PathBuf::from("/x"),
+            1,
+            vec![],
+        );
+        assert!(cleaner.command_for(&it).is_none());
     }
 
     #[test]
