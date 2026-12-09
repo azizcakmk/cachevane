@@ -2,3 +2,6 @@
 /app/node_modules
 /app/dist
 /app/src-tauri/gen/schemas
+
+# Local notes for the AI assistant, not part of the project
+CLAUDE.md
