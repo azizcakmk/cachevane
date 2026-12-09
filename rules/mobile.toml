@@ -1,0 +1,51 @@
+# Mobil: Flutter / Dart, iOS (CocoaPods, Xcode).
+
+[[rule]]
+id = "dart-tool"
+name = ".dart_tool"
+category = "Mobil"
+kind = "project"
+safety = "safe"
+dir_name = ".dart_tool"
+marker = ["pubspec.yaml"]
+description = "Dart/Flutter araç önbelleği. `flutter pub get` ile yeniden oluşur."
+
+[[rule]]
+id = "flutter-build"
+name = "build (Flutter)"
+category = "Mobil"
+kind = "project"
+safety = "safe"
+dir_name = "build"
+marker = ["pubspec.yaml"]
+description = "Flutter derleme çıktısı. `flutter build` ile yeniden oluşur."
+
+[[rule]]
+id = "cocoapods-pods"
+name = "Pods (CocoaPods)"
+category = "Mobil"
+kind = "project"
+safety = "safe"
+dir_name = "Pods"
+marker = ["Podfile"]
+description = "iOS bağımlılıkları. `pod install` ile geri gelir."
+
+[[rule]]
+id = "pub-cache"
+name = "Dart pub cache"
+category = "Mobil"
+kind = "global"
+safety = "caution"
+paths.windows = ["{localappdata}/Pub/Cache"]
+paths.unix = ["{home}/.pub-cache"]
+description = "Dart/Flutter paket önbelleği. Global kurulan Dart araçları da buradadır; silinirse yeniden kurulmaları gerekir."
+
+[[rule]]
+id = "xcode-derived-data"
+name = "Xcode DerivedData"
+category = "Mobil"
+kind = "global"
+safety = "safe"
+paths.macos = ["{home}/Library/Developer/Xcode/DerivedData"]
+requires_closed = ["Xcode"]
+description = "Xcode derleme ara dosyaları. Bir sonraki build'de yeniden oluşur."
