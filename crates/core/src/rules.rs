@@ -1,18 +1,18 @@
-//! Kural modeli: TOML kural dosyalarının Rust karşılığı ve doğrulaması.
+//! Rule model: the Rust side of the TOML rule files, plus validation.
 
 use crate::vars;
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-/// Silmenin ne kadar riskli olduğu. Sıralama önemli: Safe < Caution < Danger.
+/// How risky deleting is. Order matters: Safe < Caution < Danger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Safety {
-    /// Otomatik yeniden oluşur, veri kaybı yok.
+    /// Rebuilt automatically, no data loss.
     Safe,
-    /// Yeniden oluşur ama indirme/derleme uzun sürer.
+    /// Rebuilt, but downloading/compiling again takes long.
     Caution,
-    /// Kullanıcı verisi içerebilir.
+    /// May contain user data.
     Danger,
 }
 
@@ -26,18 +26,18 @@ impl Safety {
     }
 }
 
-/// Kural türü.
+/// Kind of rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Sabit bir konumdaki cache (ör. npm cache).
+    /// A cache at a fixed location (e.g. npm cache).
     Global,
-    /// Projelerin içinde tekrar eden klasör (ör. node_modules).
+    /// A folder that repeats inside projects (e.g. node_modules).
     Project,
 }
 
-/// İşletim sistemine göre yollar. `unix` hem macOS hem Linux için kullanılır;
-/// `macos` veya `linux` yazılmışsa o öncelikli olur.
+/// Paths per operating system. `unix` is used for both macOS and Linux;
+/// `macos` / `linux` win when present.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OsPaths {
@@ -52,7 +52,7 @@ pub struct OsPaths {
 }
 
 impl OsPaths {
-    /// Bu makinenin işletim sistemi için geçerli yollar.
+    /// Paths for the operating system we are running on.
     pub fn current(&self) -> &[String] {
         if cfg!(windows) {
             &self.windows
@@ -78,10 +78,10 @@ impl OsPaths {
     }
 }
 
-/// Tek bir kural. Alanların anlamı için `CONTRIBUTING.md` / `project.md` bölüm 5.
+/// A single rule. See `project.md` section 5 for the file format.
 ///
-/// `deny_unknown_fields`: kural dosyasında yazım hatası varsa (ör. `dirname`)
-/// sessizce yok saymak yerine hata verilir.
+/// `deny_unknown_fields`: a typo in a rule file (e.g. `dirname`) is an
+/// error instead of being silently ignored.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
@@ -92,52 +92,52 @@ pub struct Rule {
     pub safety: Safety,
     pub description: String,
 
-    /// Kural gerçek bir makinede doğrulandı mı? Varsayılan: hayır.
+    /// Has the rule been checked on a real machine? Defaults to no.
     #[serde(default)]
     pub verified: bool,
 
-    // --- global kurallar ---
+    // --- global rules ---
     #[serde(default)]
     pub paths: OsPaths,
-    /// Klasörün tamamı yerine sadece bu desene uyan dosyalar (ör. `*.jsonl`).
+    /// Only files matching these patterns instead of the whole folder (e.g. `*.jsonl`).
     #[serde(default)]
     pub files: Vec<String>,
-    /// `files` aranırken içine girilmeyecek alt klasörler (ör. `memory`).
+    /// Subfolders not to enter while looking for `files` (e.g. `memory`).
     #[serde(default)]
     pub exclude_dirs: Vec<String>,
-    /// Klasörün kendisi değil, sadece içindekiler silinir (ör. Temp, Laravel logs).
-    /// Global ve project kurallarında kullanılabilir.
+    /// Delete what is inside the folder, not the folder itself (e.g. Temp,
+    /// Laravel logs). Works for global and project rules.
     #[serde(default)]
     pub contents_only: bool,
-    /// `contents_only` ile: bu desene uyan öğeler asla silinmez (ör. `.gitignore`).
+    /// With `contents_only`: entries matching these are never deleted (e.g. `.gitignore`).
     #[serde(default)]
     pub keep: Vec<String>,
-    /// `contents_only` veya `files` ile: son N günde değişen öğelere dokunulmaz
-    /// (ör. Temp'te çalışan programların dosyaları).
+    /// With `contents_only` or `files`: leave entries changed in the last N days
+    /// alone (e.g. Temp files still used by running programs).
     pub min_age_days: Option<u64>,
-    /// Bu uygulamalardan biri açıksa silme yapılmaz (süreç adları).
+    /// Do not delete while one of these processes is running.
     #[serde(default)]
     pub requires_closed: Vec<String>,
-    /// Varsa klasör silmek yerine bu komut çalıştırılır.
+    /// If set, run this command instead of deleting the folder.
     pub clean_command: Option<String>,
-    /// Sadece raporla, DevSweep asla silmez (ör. Docker / WSL disk imajları).
-    /// Temizlik yöntemi `description` içinde anlatılır.
+    /// Only report, DevSweep never deletes it (e.g. Docker / WSL disk images).
+    /// The description explains how to shrink it.
     #[serde(default)]
     pub report_only: bool,
 
-    // --- project kuralları ---
-    /// Aranan klasör adı. `/` içerebilir: `storage/framework/cache`.
+    // --- project rules ---
+    /// Folder name to look for. May contain `/`: `storage/framework/cache`.
     pub dir_name: Option<String>,
-    /// Proje kökünde bu dosyalardan en az biri olmalı. `*` desteklenir.
+    /// At least one of these files must be in the project root. `*` allowed.
     #[serde(default)]
     pub marker: Vec<String>,
-    /// Eşleşen klasörün içinde bu dosyaların hepsi olmalı (ör. `.venv` için `pyvenv.cfg`).
+    /// All of these must exist inside the matched folder (e.g. `pyvenv.cfg` for `.venv`).
     #[serde(default)]
     pub contains: Vec<String>,
 }
 
 impl Rule {
-    /// `dir_name`'in parçaları: "storage/framework/cache" → ["storage", "framework", "cache"].
+    /// Pieces of `dir_name`: "storage/framework/cache" → ["storage", "framework", "cache"].
     pub fn dir_name_segments(&self) -> Vec<&str> {
         self.dir_name
             .as_deref()
@@ -147,7 +147,7 @@ impl Rule {
             .collect()
     }
 
-    /// Kuralın kendi içinde tutarlı olup olmadığını kontrol eder.
+    /// Checks that the rule makes sense on its own.
     pub fn validate(&self) -> Result<()> {
         let valid_id = !self.id.is_empty()
             && self
@@ -155,17 +155,16 @@ impl Rule {
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
         if !valid_id {
-            bail!("id sadece küçük harf, rakam ve '-' içerebilir");
+            bail!("id may only contain lowercase letters, digits and '-'");
         }
         if self.name.trim().is_empty() || self.description.trim().is_empty() {
-            bail!("name ve description boş olamaz");
+            bail!("name and description must not be empty");
         }
-
         if !self.keep.is_empty() && !self.contents_only {
-            bail!("keep sadece contents_only ile birlikte kullanılır");
+            bail!("keep only works together with contents_only");
         }
         if self.min_age_days.is_some() && !self.contents_only && self.files.is_empty() {
-            bail!("min_age_days sadece contents_only veya files ile birlikte kullanılır");
+            bail!("min_age_days only works together with contents_only or files");
         }
 
         match self.kind {
@@ -176,22 +175,22 @@ impl Rule {
 
     fn validate_global(&self) -> Result<()> {
         if self.paths.is_empty() {
-            bail!("global kuralın en az bir yolu (paths.*) olmalı");
+            bail!("a global rule needs at least one path (paths.*)");
         }
         for path in self.paths.all() {
             vars::check_template(path)?;
         }
         if self.dir_name.is_some() || !self.marker.is_empty() || !self.contains.is_empty() {
-            bail!("dir_name / marker / contains sadece project kurallarında kullanılır");
+            bail!("dir_name / marker / contains are for project rules only");
         }
         if self.report_only && (self.clean_command.is_some() || self.contents_only) {
-            bail!("report_only kurallarında clean_command / contents_only kullanılamaz");
+            bail!("report_only rules cannot have clean_command / contents_only");
         }
         if self.contents_only && !self.files.is_empty() {
-            bail!("contents_only ve files birlikte kullanılamaz");
+            bail!("contents_only and files cannot be used together");
         }
         if !self.exclude_dirs.is_empty() && self.files.is_empty() {
-            bail!("exclude_dirs sadece files ile birlikte kullanılır");
+            bail!("exclude_dirs only works together with files");
         }
         Ok(())
     }
@@ -199,10 +198,10 @@ impl Rule {
     fn validate_project(&self) -> Result<()> {
         let segments = self.dir_name_segments();
         if segments.is_empty() {
-            bail!("project kuralının dir_name alanı olmalı");
+            bail!("a project rule needs dir_name");
         }
         if segments.iter().any(|s| *s == ".." || s.contains('*')) {
-            bail!("dir_name içinde '..' veya '*' kullanılamaz");
+            bail!("dir_name may not contain '..' or '*'");
         }
         if !self.paths.is_empty()
             || !self.files.is_empty()
@@ -211,14 +210,14 @@ impl Rule {
             || self.report_only
         {
             bail!(
-                "paths / files / exclude_dirs / clean_command / report_only sadece global kurallarda kullanılır"
+                "paths / files / exclude_dirs / clean_command / report_only are for global rules only"
             );
         }
         Ok(())
     }
 }
 
-/// Bir TOML dosyasının yapısı: `[[rule]]` blokları listesi.
+/// Layout of a rule file: a list of `[[rule]]` blocks.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RuleFile {
@@ -226,12 +225,12 @@ struct RuleFile {
     rule: Vec<Rule>,
 }
 
-/// TOML metnini okuyup kuralları döndürür. `source` hata mesajlarında görünür.
+/// Parses TOML text into rules. `source` shows up in error messages.
 pub fn parse_rules(text: &str, source: &str) -> Result<Vec<Rule>> {
-    let file: RuleFile = toml::from_str(text).with_context(|| format!("{source} okunamadı"))?;
+    let file: RuleFile = toml::from_str(text).with_context(|| format!("cannot read {source}"))?;
     for rule in &file.rule {
         rule.validate()
-            .with_context(|| format!("{source}: \"{}\" kuralı geçersiz", rule.id))?;
+            .with_context(|| format!("{source}: rule \"{}\" is invalid", rule.id))?;
     }
     Ok(file.rule)
 }
@@ -248,7 +247,7 @@ category = "Node.js"
 kind = "global"
 safety = "safe"
 verified = true
-description = "npm önbelleği."
+description = "npm cache."
 paths.windows = ["{localappdata}/npm-cache/_cacache"]
 paths.unix = ["{home}/.npm/_cacache"]
 clean_command = "npm cache clean --force"
@@ -259,7 +258,7 @@ name = "node_modules"
 category = "Node.js"
 kind = "project"
 safety = "safe"
-description = "Bağımlılıklar."
+description = "Dependencies."
 dir_name = "node_modules"
 marker = ["package.json"]
 "#;
@@ -271,7 +270,7 @@ marker = ["package.json"]
         assert_eq!(rules[0].kind, Kind::Global);
         assert!(rules[0].verified);
         assert_eq!(rules[1].safety, Safety::Safe);
-        assert!(!rules[1].verified); // varsayılan false
+        assert!(!rules[1].verified); // defaults to false
         assert_eq!(rules[1].dir_name_segments(), vec!["node_modules"]);
     }
 

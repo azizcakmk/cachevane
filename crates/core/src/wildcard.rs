@@ -1,12 +1,11 @@
-//! Basit `*` deseni eşleştirme: `*.csproj`, `*.jsonl`, `IntelliJIdea*` gibi.
+//! Simple `*` pattern matching: `*.csproj`, `*.jsonl`, `IntelliJIdea*`.
 //!
-//! Sadece `*` desteklenir ("herhangi sayıda karakter"). `?`, `[abc]` gibi
-//! şeylere kural dosyalarında ihtiyaç yok; basit tutmak hata riskini azaltır.
+//! Only `*` ("any number of characters") is supported. Rule files do not
+//! need `?` or `[abc]`, and keeping it small keeps it easy to trust.
 
-/// `name` dosya/klasör adı `pattern` desenine uyuyor mu?
+/// Does the file/folder `name` match `pattern`?
 ///
-/// Windows'ta dosya adları büyük/küçük harf duyarsız olduğu için orada
-/// karşılaştırma da duyarsızdır.
+/// File names are case-insensitive on Windows, so matching is too.
 pub fn matches(pattern: &str, name: &str) -> bool {
     if cfg!(windows) {
         matches_exact(&pattern.to_lowercase(), &name.to_lowercase())
@@ -15,16 +14,17 @@ pub fn matches(pattern: &str, name: &str) -> bool {
     }
 }
 
-/// Desen içinde `*` var mı? (Yoksa düz bir isimdir, klasörü listelemeye gerek yok.)
+/// Does the pattern contain `*`? (If not it is a plain name and there is
+/// no need to list a folder to find it.)
 pub fn has_wildcard(pattern: &str) -> bool {
     pattern.contains('*')
 }
 
 fn matches_exact(pattern: &str, name: &str) -> bool {
-    // Deseni `*` işaretlerinden parçalara ayır: "a*b*c" → ["a", "b", "c"].
+    // Split the pattern at each `*`: "a*b*c" → ["a", "b", "c"].
     let parts: Vec<&str> = pattern.split('*').collect();
 
-    // Hiç `*` yoksa birebir eşit olmalı.
+    // No `*` at all: must be equal.
     if parts.len() == 1 {
         return pattern == name;
     }
@@ -32,16 +32,16 @@ fn matches_exact(pattern: &str, name: &str) -> bool {
     let first = parts[0];
     let last = parts[parts.len() - 1];
 
-    // İlk parça başta, son parça sonda olmalı.
+    // The first part must be at the start, the last part at the end.
     if !name.starts_with(first) || !name.ends_with(last) {
         return false;
     }
-    // Baştaki ve sondaki parçalar üst üste binmemeli ("a*a" deseni "a" ile eşleşmez).
+    // ...without overlapping ("a*a" must not match "a").
     if first.len() + last.len() > name.len() {
         return false;
     }
 
-    // Aradaki parçalar sırayla, ortadaki bölgede bulunmalı.
+    // The middle parts must appear in order, in the region between them.
     let mut rest = &name[first.len()..name.len() - last.len()];
     for part in &parts[1..parts.len() - 1] {
         match rest.find(part) {

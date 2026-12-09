@@ -1,7 +1,7 @@
-//! DevSweep çekirdeği: tarama, boyut hesaplama ve (ileride) silme mantığı burada.
-//! CLI ve Tauri arayüzü bu kütüphaneyi kullanır; kendileri iş mantığı içermez.
+//! DevSweep core: rule loading, scanning, size calculation and cleaning.
+//! The CLI and the desktop app are thin layers on top of this library.
 
-// `mod` = bu klasördeki başka bir dosyayı projeye dahil et (PHP'deki require gibi).
+// `mod` includes another file of this folder in the crate.
 pub mod loader;
 pub mod rules;
 mod scan;
@@ -9,6 +9,6 @@ mod size;
 pub mod vars;
 pub mod wildcard;
 
-// `pub use` = dışarıya açılan fonksiyonlar. CLI bunları `devsweep_core::...` diye çağırır.
+// `pub use` re-exports items so callers can write `devsweep_core::scan_projects`.
 pub use scan::{Entry, Item, ScanResult, scan_projects};
 pub use size::{dir_size, format_size};

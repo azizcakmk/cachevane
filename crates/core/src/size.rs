@@ -1,21 +1,21 @@
 use jwalk::WalkDir;
 use std::path::Path;
 
-/// Bir klasördeki tüm dosyaların toplam boyutunu (byte) hesaplar.
+/// Total size in bytes of all files inside a folder.
 ///
-/// - Symlink ve junction'lar takip edilmez (jwalk'ın varsayılanı), böylece
-///   başka bir yerdeki dosyalar yanlışlıkla sayılmaz.
-/// - Okunamayan dosyalar (yetki hatası vb.) sessizce atlanır.
+/// - Symlinks and junctions are not followed (jwalk's default), so files
+///   that live somewhere else are never counted.
+/// - Unreadable files (permission errors etc.) are skipped silently.
 pub fn dir_size(path: &Path) -> u64 {
     let mut total: u64 = 0;
 
-    // skip_hidden(false): jwalk varsayılan olarak "." ile başlayan dosyaları atlıyor,
-    // biz hepsini saymak istiyoruz.
+    // skip_hidden(false): jwalk skips names starting with "." by default,
+    // but we want to count everything.
     for entry in WalkDir::new(path).skip_hidden(false) {
-        // `let Ok(x) = ... else { continue }` → hata varsa bu öğeyi geç.
+        // `let Ok(x) = ... else { continue }` → on error, skip this entry.
         let Ok(entry) = entry else { continue };
 
-        // "dosyaysa VE boyutu okunabildiyse" → topla.
+        // "is a file AND its size could be read" → add it.
         if entry.file_type().is_file()
             && let Ok(meta) = entry.metadata()
         {
@@ -26,7 +26,7 @@ pub fn dir_size(path: &Path) -> u64 {
     total
 }
 
-/// Byte sayısını okunabilir hale getirir: 1536 → "1.5 KB", 1288490188 → "1.2 GB".
+/// Human readable size: 1536 → "1.5 KB", 1288490188 → "1.2 GB".
 pub fn format_size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
 
@@ -44,7 +44,7 @@ pub fn format_size(bytes: u64) -> String {
     }
 }
 
-// Testler: `cargo test` ile çalışır. Sadece test sırasında derlenir.
+// Tests run with `cargo test` and are only compiled for testing.
 #[cfg(test)]
 mod tests {
     use super::*;

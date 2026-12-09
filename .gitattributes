@@ -1,2 +1,2 @@
-# Tüm metin dosyaları repoda LF satır sonuyla saklanır (Windows/macOS/Linux uyumu).
+# Store all text files with LF line endings (Windows/macOS/Linux friendly).
 * text=auto eol=lf

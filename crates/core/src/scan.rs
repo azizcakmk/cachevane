@@ -1,4 +1,4 @@
-//! Tarama: kurallara göre silinebilecek klasörleri/dosyaları bulur. Hiçbir şey silmez.
+//! Scanning: finds folders/files that rules say can be cleaned. Never deletes anything.
 
 use crate::rules::{Kind, Rule};
 use crate::size::dir_size;
@@ -7,8 +7,8 @@ use jwalk::WalkDir;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// Silinecek tek bir parça (dosya veya klasör). `files` ve `contents_only`
-/// kurallarında klasörün tamamı yerine bunlar silinir.
+/// One piece to delete (a file or a folder). For `files` and `contents_only`
+/// rules these are deleted instead of the whole folder.
 #[derive(Debug, Clone)]
 pub struct Entry {
     pub path: PathBuf,
@@ -16,43 +16,43 @@ pub struct Entry {
     pub modified: Option<SystemTime>,
 }
 
-/// Taramada bulunan bir öğe: "şu kurala uyan şu klasör, şu kadar yer kaplıyor".
+/// A scan result: "this folder matches this rule and takes this much space".
 #[derive(Debug, Clone)]
 pub struct Item {
     pub rule: Rule,
-    /// Bulunan klasör.
+    /// The folder that was found.
     pub path: PathBuf,
-    /// Güvenlik sınırı: silinecek her şey bu klasörün içinde olmalı.
-    /// Proje kurallarında tarama kökü, global kurallarda kuralın klasörü.
+    /// Safety boundary: everything deleted must be inside this folder.
+    /// The scan root for project rules, the rule's folder for global rules.
     pub root: PathBuf,
-    /// Kısmi silme (`files` / `contents_only`) için silinecek parçalar.
-    /// Diğer kurallarda boştur ve klasörün tamamı silinir.
+    /// Pieces to delete for partial rules (`files` / `contents_only`).
+    /// Empty for other rules: the whole folder is deleted.
     pub entries: Vec<Entry>,
-    /// Silinecek toplam boyut (byte).
+    /// Total size to delete, in bytes.
     pub size: u64,
-    /// Proje kurallarında: projenin kök dosyalarından en yenisinin tarihi
-    /// (proje en son ne zaman ellenmiş). Kısmi silmede: en yeni parçanın tarihi.
+    /// Project rules: newest file in the project root (when the project was
+    /// last touched). Partial rules: newest entry.
     pub modified: Option<SystemTime>,
 }
 
 impl Item {
-    /// Klasörün tamamı değil, sadece `entries` mi silinecek?
+    /// Are only `entries` deleted instead of the whole folder?
     pub fn is_partial(&self) -> bool {
         self.rule.contents_only || !self.rule.files.is_empty()
     }
 }
 
-/// Taramanın sonucu.
+/// Result of a scan.
 #[derive(Debug, Default)]
 pub struct ScanResult {
-    /// Bulunanlar, büyükten küçüğe sıralı.
+    /// Items found, largest first.
     pub items: Vec<Item>,
-    /// Okunamayan (yetki hatası vb.) klasör sayısı.
+    /// Number of folders that could not be read (permission errors etc.).
     pub errors: usize,
 }
 
 impl ScanResult {
-    /// Başka bir taramanın sonucunu bununla birleştirir.
+    /// Adds the result of another scan to this one.
     pub fn merge(&mut self, other: ScanResult) {
         self.items.extend(other.items);
         self.errors += other.errors;
@@ -65,13 +65,13 @@ impl ScanResult {
 }
 
 // ---------------------------------------------------------------------------
-// Atlanan klasörler
+// Skipped folders
 // ---------------------------------------------------------------------------
 
-/// Her yerde atlanan klasörler.
-/// - .git: içinde proje yok; taramayı hızlandırır.
-/// - AppData: buradaki node_modules vb. kurulu uygulamalara ait; silinirse
-///   uygulama bozulur. Buradaki cache'ler `global` kurallarla bilerek hedeflenir.
+/// Skipped everywhere.
+/// - .git: no projects inside; skipping it makes scans faster.
+/// - AppData: node_modules etc. in here belong to installed apps and deleting
+///   them breaks the app. Caches in here are targeted on purpose by global rules.
 const SKIP_ANYWHERE: [&str; 4] = [
     ".git",
     "AppData",
@@ -79,8 +79,8 @@ const SKIP_ANYWHERE: [&str; 4] = [
     "System Volume Information",
 ];
 
-/// Sadece disk kökünde atlanan sistem klasörleri (C:\Windows, /proc …).
-/// Başka bir yerde bu isimde bir klasör (ör. projelerdeki `dev`) normal taranır.
+/// System folders skipped only at the root of a disk (C:\Windows, /proc …).
+/// A folder with the same name elsewhere (e.g. `dev` in projects) is scanned.
 const SKIP_AT_DISK_ROOT: [&str; 25] = [
     // Windows
     "Windows",
@@ -111,10 +111,10 @@ const SKIP_AT_DISK_ROOT: [&str; 25] = [
     "media",
 ];
 
-/// Sadece kullanıcı klasöründe (home) atlananlar: araçların global cache'leri.
-/// Bunların içindeki node_modules / target vb. projelere değil araçlara ait.
+/// Skipped only directly inside the home folder: global caches of tools.
+/// node_modules / target etc. inside them belong to tools, not projects.
 const SKIP_IN_HOME: [&str; 13] = [
-    "Library", // macOS uygulama verisi
+    "Library", // macOS app data
     ".cargo",
     ".rustup",
     ".npm",
@@ -129,7 +129,7 @@ const SKIP_IN_HOME: [&str; 13] = [
     "anaconda3",
 ];
 
-/// `parent` içindeki `name` klasörüne girilmemeli mi?
+/// Should we stay out of folder `name` inside `parent`?
 fn should_skip(parent: &Path, name: &str, home: Option<&Path>) -> bool {
     if SKIP_ANYWHERE.contains(&name) {
         return true;
@@ -141,8 +141,8 @@ fn should_skip(parent: &Path, name: &str, home: Option<&Path>) -> bool {
     if home == Some(parent) && SKIP_IN_HOME.contains(&name) {
         return true;
     }
-    // Editör eklentileri: ~/.vscode/extensions, ~/.cursor/extensions vb.
-    // Eklentiler çalışmak için kendi node_modules'lerine ihtiyaç duyar.
+    // Editor extensions: ~/.vscode/extensions, ~/.cursor/extensions etc.
+    // Extensions need their own node_modules to work.
     let parent_is_dot_folder = parent
         .file_name()
         .is_some_and(|n| n.to_string_lossy().starts_with('.'));
@@ -150,14 +150,14 @@ fn should_skip(parent: &Path, name: &str, home: Option<&Path>) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Proje taraması
+// Project scan
 // ---------------------------------------------------------------------------
 
-/// `root` altında proje kurallarına uyan klasörleri bulur.
+/// Finds folders under `root` that match project rules.
 ///
-/// - Eşleşen bir klasörün içine girilmez (iç içe node_modules iki kez sayılmaz).
-/// - Symlink / junction takip edilmez.
-/// - Bir klasöre birden fazla kural uyuyorsa listedeki ilki kazanır.
+/// - Matched folders are not entered (nested node_modules are not counted twice).
+/// - Symlinks / junctions are not followed.
+/// - If several rules match a folder, the first one in the list wins.
 pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
     let project_rules: Vec<Rule> = rules
         .iter()
@@ -165,8 +165,8 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
         .cloned()
         .collect();
 
-    // process_read_dir başka thread'lerde çalışır ve kendi kopyalarına sahip olmalı,
-    // bu yüzden kurallar ve home klasörü içine taşınır (`move`).
+    // process_read_dir runs on other threads and must own its data,
+    // so the rules and the home folder are moved into it (`move`).
     let walk_rules = project_rules.clone();
     let home = dirs::home_dir();
     let walker = WalkDir::new(root).skip_hidden(false).process_read_dir(
@@ -195,7 +195,7 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
                 continue;
             }
         };
-        // depth 0 = taramanın kökü; kökün kendisi asla aday olmaz.
+        // depth 0 = the scan root; the root itself is never a candidate.
         if entry.depth() == 0 || !entry.file_type().is_dir() {
             continue;
         }
@@ -217,14 +217,14 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
     result
 }
 
-/// `parent/name` klasörüne uyan ilk kuralın sırası (index).
+/// Index of the first rule that matches folder `parent/name`.
 fn find_rule(rules: &[Rule], parent: &Path, name: &str) -> Option<usize> {
     rules
         .iter()
         .position(|rule| matches_project_rule(rule, parent, name))
 }
 
-/// `parent/name` klasörü bu proje kuralına uyuyor mu?
+/// Does folder `parent/name` match this project rule?
 fn matches_project_rule(rule: &Rule, parent: &Path, name: &str) -> bool {
     let segments = rule.dir_name_segments();
     let Some((last, before)) = segments.split_last() else {
@@ -234,7 +234,8 @@ fn matches_project_rule(rule: &Rule, parent: &Path, name: &str) -> bool {
         return false;
     }
 
-    // "storage/framework/cache" gibi çok parçalı isimlerde üst klasörler de uymalı.
+    // For multi-segment names like "storage/framework/cache" the parent
+    // folders must match too.
     let mut dir = parent;
     for segment in before.iter().rev() {
         let dir_name = dir.file_name().unwrap_or_default().to_string_lossy();
@@ -246,18 +247,18 @@ fn matches_project_rule(rule: &Rule, parent: &Path, name: &str) -> bool {
             None => return false,
         }
     }
-    // Artık `dir` projenin kök klasörü.
+    // `dir` is now the project root.
     has_any_marker(dir, &rule.marker) && contains_all(&parent.join(name), &rule.contains)
 }
 
-/// `dir` içinde marker dosyalarından en az biri var mı? (Liste boşsa: evet.)
+/// Is at least one marker file in `dir`? (Empty list: yes.)
 fn has_any_marker(dir: &Path, markers: &[String]) -> bool {
     if markers.is_empty() {
         return true;
     }
     markers.iter().any(|marker| {
         if wildcard::has_wildcard(marker) {
-            // "*.csproj" → klasörü listeleyip eşleşen dosya ara.
+            // "*.csproj" → list the folder and look for a matching file.
             std::fs::read_dir(dir).is_ok_and(|entries| {
                 entries.flatten().any(|e| {
                     e.file_type().is_ok_and(|t| t.is_file())
@@ -270,13 +271,13 @@ fn has_any_marker(dir: &Path, markers: &[String]) -> bool {
     })
 }
 
-/// `dir` içinde istenen dosyaların hepsi var mı?
+/// Do all `names` exist inside `dir`?
 fn contains_all(dir: &Path, names: &[String]) -> bool {
     names.iter().all(|name| dir.join(name).exists())
 }
 
 fn project_item(rule: Rule, path: PathBuf, scan_root: &Path) -> Item {
-    // Projenin kökü: dir_name kaç parçaysa o kadar yukarı.
+    // Project root: as many levels up as dir_name has segments.
     let levels_up = rule.dir_name_segments().len();
     let project_dir = path.ancestors().nth(levels_up).unwrap_or(&path);
     let modified = newest_file_in(project_dir);
@@ -299,7 +300,7 @@ fn project_item(rule: Rule, path: PathBuf, scan_root: &Path) -> Item {
     }
 }
 
-/// `dir` klasöründeki (alt klasörlere inmeden) en yeni dosyanın tarihi.
+/// Date of the newest file directly inside `dir` (subfolders not included).
 fn newest_file_in(dir: &Path) -> Option<SystemTime> {
     std::fs::read_dir(dir)
         .ok()?
@@ -310,10 +311,10 @@ fn newest_file_in(dir: &Path) -> Option<SystemTime> {
 }
 
 // ---------------------------------------------------------------------------
-// Kısmi silme yardımcıları
+// Partial deletion helpers
 // ---------------------------------------------------------------------------
 
-/// `contents_only`: klasörün doğrudan içindekiler (keep ve min_age_days hariç).
+/// `contents_only`: what is directly inside the folder (minus keep / min_age_days).
 fn list_contents(dir: &Path, rule: &Rule) -> Vec<Entry> {
     let Ok(children) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -328,12 +329,12 @@ fn list_contents(dir: &Path, rule: &Rule) -> Vec<Entry> {
         {
             continue;
         }
-        // symlink_metadata: link'in kendisine bak, gösterdiği yere değil.
+        // symlink_metadata: look at the link itself, not where it points.
         let Ok(meta) = std::fs::symlink_metadata(child.path()) else {
             continue;
         };
         if meta.file_type().is_symlink() {
-            continue; // link'lere dokunma
+            continue; // never touch links
         }
         let modified = meta.modified().ok();
         if is_too_new(modified, rule.min_age_days) {
@@ -353,7 +354,7 @@ fn list_contents(dir: &Path, rule: &Rule) -> Vec<Entry> {
     entries
 }
 
-/// Son `min_age_days` gün içinde değişmiş mi? (Tarih bilinmiyorsa: evet, dokunma.)
+/// Was it changed in the last `min_age_days` days? (Unknown date: yes, leave it.)
 fn is_too_new(modified: Option<SystemTime>, min_age_days: Option<u64>) -> bool {
     let Some(days) = min_age_days else {
         return false;
@@ -426,7 +427,7 @@ description = "x"
         fs::write(path, vec![0u8; size]).unwrap();
     }
 
-    /// Sahte Node projesi; node_modules yolunu döndürür.
+    /// Fake Node project; returns the node_modules path.
     fn node_project(base: &Path, name: &str, size: usize) -> PathBuf {
         let project = base.join(name);
         write(project.join("package.json"), 2);
@@ -477,7 +478,7 @@ description = "x"
         let dir = tempfile::tempdir().unwrap();
         node_project(dir.path(), "AppData/Local/Programs/SomeIDE", 10);
         node_project(dir.path(), ".vscode/extensions/some-ext", 10);
-        // Normal bir projedeki "extensions" klasörü atlanmamalı.
+        // An "extensions" folder inside a normal project must still be scanned.
         let real = node_project(dir.path(), "myapp/extensions/plugin", 10);
 
         let result = scan_projects(dir.path(), &rules());
@@ -491,7 +492,7 @@ description = "x"
         let dir = tempfile::tempdir().unwrap();
         write(dir.path().join("api/Api.csproj"), 1);
         write(dir.path().join("api/bin/Debug/api.dll"), 30);
-        write(dir.path().join("scripts/bin/tool.sh"), 5); // csproj yok
+        write(dir.path().join("scripts/bin/tool.sh"), 5); // no csproj
 
         let result = scan_projects(dir.path(), &rules());
 
@@ -503,7 +504,7 @@ description = "x"
     fn contains_check() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path().join("a/.venv/pyvenv.cfg"), 10);
-        write(dir.path().join("b/.venv/something.txt"), 10); // pyvenv.cfg yok
+        write(dir.path().join("b/.venv/something.txt"), 10); // no pyvenv.cfg
 
         let result = scan_projects(dir.path(), &rules());
 
@@ -518,7 +519,7 @@ description = "x"
         write(app.join("artisan"), 1);
         write(app.join("storage/logs/.gitignore"), 3);
         write(app.join("storage/logs/laravel.log"), 400);
-        // artisan olmayan bir projede storage/logs eşleşmemeli
+        // storage/logs without artisan must not match
         write(dir.path().join("other/storage/logs/x.log"), 50);
 
         let result = scan_projects(dir.path(), &rules());
@@ -527,7 +528,7 @@ description = "x"
         let item = &result.items[0];
         assert_eq!(item.path, app.join("storage/logs"));
         assert!(item.is_partial());
-        assert_eq!(item.entries.len(), 1); // .gitignore korunur
+        assert_eq!(item.entries.len(), 1); // .gitignore is kept
         assert_eq!(item.size, 400);
     }
 

@@ -1,16 +1,16 @@
-//! Kural dosyalarındaki yol değişkenlerini (`{home}`, `{appdata}` …) gerçek yollara çevirir.
+//! Turns path variables in rule files (`{home}`, `{appdata}` …) into real paths.
 //!
-//! Yollar kurallarda her zaman `/` ile yazılır ve `PathBuf` ile parça parça
-//! birleştirilir; böylece Windows'ta `\`, diğerlerinde `/` kullanılır.
+//! Rule paths are always written with `/` and joined piece by piece with
+//! `PathBuf`, so the result uses `\` on Windows and `/` elsewhere.
 
 use crate::wildcard;
 use anyhow::{Result, bail};
 use std::path::PathBuf;
 
-/// Kural dosyalarında kullanılabilecek değişkenler.
+/// Variables that rule files may use.
 pub const KNOWN_VARS: [&str; 5] = ["home", "appdata", "localappdata", "temp", "cache"];
 
-/// Değişkenlerin bu makinedeki karşılıkları.
+/// What each variable points to on this machine.
 #[derive(Debug, Clone, Default)]
 pub struct Vars {
     pub home: Option<PathBuf>,
@@ -24,7 +24,7 @@ pub struct Vars {
 }
 
 impl Vars {
-    /// Değerleri işletim sisteminden okur.
+    /// Reads the values from the operating system.
     pub fn from_system() -> Self {
         Vars {
             home: dirs::home_dir(),
@@ -46,16 +46,16 @@ impl Vars {
         }
     }
 
-    /// Bir yol şablonunu gerçek yollara çevirir.
+    /// Turns a path template into real paths.
     ///
-    /// `*` içeren parçalar diskteki klasörlerle eşleştirilir, bu yüzden sonuç
-    /// birden fazla yol olabilir: `{localappdata}/JetBrains/*/caches` →
+    /// Segments containing `*` are matched against real folders on disk, so
+    /// there can be several results: `{localappdata}/JetBrains/*/caches` →
     /// `.../JetBrains/IntelliJIdea2024.3/caches`, `.../JetBrains/Rider2024.2/caches`.
-    /// Var olmayan yollar da dönebilir; varlık kontrolü çağıranın işi.
+    /// Paths that do not exist may be returned; the caller checks that.
     pub fn resolve(&self, template: &str) -> Vec<PathBuf> {
         let mut segments = template.split('/').filter(|s| !s.is_empty());
 
-        // İlk parça her zaman bir değişken: "{home}".
+        // The first segment is always a variable: "{home}".
         let Some(first) = segments.next() else {
             return Vec::new();
         };
@@ -83,12 +83,12 @@ impl Vars {
     }
 }
 
-/// "{home}" → Some("home"). Değişken değilse None.
+/// "{home}" → Some("home"). None if the segment is not a variable.
 fn var_name(segment: &str) -> Option<&str> {
     segment.strip_prefix('{')?.strip_suffix('}')
 }
 
-/// `dir` içindeki, `pattern` desenine uyan alt klasörler (symlink'ler hariç).
+/// Subfolders of `dir` that match `pattern` (symlinks excluded).
 fn matching_subdirs(dir: &PathBuf, pattern: &str) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -103,28 +103,27 @@ fn matching_subdirs(dir: &PathBuf, pattern: &str) -> Vec<PathBuf> {
     result
 }
 
-/// Şablonun geçerli olup olmadığını kontrol eder (kural dosyası yüklenirken).
+/// Checks that a template is valid (done when a rule file is loaded).
 ///
-/// Kurallar:
-/// - İlk parça bilinen bir değişken olmalı (`{home}` …). Sabit yollar (`C:/...`) yasak;
-///   kurallar her makinede çalışmalı.
-/// - Başka hiçbir parçada `{`, `}`, `..` olamaz (kök dışına çıkma engeli).
+/// - The first segment must be a known variable (`{home}` …). Fixed paths
+///   like `C:/...` are not allowed: rules must work on every machine.
+/// - No other segment may contain `{`, `}` or `..` (no escaping the base).
 pub fn check_template(template: &str) -> Result<()> {
     let mut segments = template.split('/');
     let first = segments.next().unwrap_or_default();
 
     match var_name(first) {
         Some(name) if KNOWN_VARS.contains(&name) => {}
-        Some(name) => bail!("bilinmeyen değişken {{{name}}} (geçerli: {KNOWN_VARS:?})"),
-        None => bail!("yol bir değişkenle başlamalı, ör. {{home}}/...: \"{template}\""),
+        Some(name) => bail!("unknown variable {{{name}}} (valid: {KNOWN_VARS:?})"),
+        None => bail!("path must start with a variable such as {{home}}/...: \"{template}\""),
     }
 
     for segment in segments {
         if segment.contains('{') || segment.contains('}') {
-            bail!("değişken sadece yolun başında olabilir: \"{template}\"");
+            bail!("a variable may only appear at the start of a path: \"{template}\"");
         }
         if segment == ".." {
-            bail!("yolda \"..\" kullanılamaz: \"{template}\"");
+            bail!("\"..\" is not allowed in paths: \"{template}\"");
         }
     }
     Ok(())
@@ -160,7 +159,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir_all(dir.path().join("JetBrains/IntelliJIdea2024.3/caches")).unwrap();
         fs::create_dir_all(dir.path().join("JetBrains/Rider2024.2/caches")).unwrap();
-        fs::write(dir.path().join("JetBrains/notes.txt"), "").unwrap(); // dosya, eşleşmemeli
+        fs::write(dir.path().join("JetBrains/notes.txt"), "").unwrap(); // a file, must not match
 
         let vars = vars_with_home(dir.path().to_path_buf());
         let found = vars.resolve("{home}/JetBrains/*/caches");

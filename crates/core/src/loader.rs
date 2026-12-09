@@ -1,15 +1,15 @@
-//! Kuralları yükler: uygulamaya gömülü olanlar + kullanıcının kendi klasöründekiler.
+//! Loads rules: the ones built into the app + the user's own rule files.
 
 use crate::rules::{Rule, parse_rules};
 use anyhow::{Result, bail};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// Uygulamaya gömülü kural dosyaları.
+/// Rule files built into the app.
 ///
-/// `include_str!` dosyanın içeriğini derleme sırasında programın içine koyar;
-/// çalışırken `rules/` klasörüne ihtiyaç kalmaz. Yeni bir kural dosyası
-/// eklendiğinde buraya da bir satır eklenmeli.
+/// `include_str!` puts the file contents into the program at compile time,
+/// so the `rules/` folder is not needed at runtime. Add a line here when
+/// adding a new rule file.
 const EMBEDDED: &[(&str, &str)] = &[
     ("node.toml", include_str!("../../../rules/node.toml")),
     ("php.toml", include_str!("../../../rules/php.toml")),
@@ -29,18 +29,17 @@ const EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../rules/containers.toml"),
     ),
     ("system.toml", include_str!("../../../rules/system.toml")),
-    // Yeni kural dosyaları bu satırın üstüne eklenir.
 ];
 
-/// Yüklenen kurallar ve (varsa) kullanıcı kurallarındaki sorunlar.
+/// Loaded rules and problems found in the user's rule files.
 #[derive(Debug)]
 pub struct LoadedRules {
     pub rules: Vec<Rule>,
-    /// Kullanıcı kural dosyalarındaki hatalar. Uygulamayı durdurmaz, sadece gösterilir.
+    /// Errors in user rule files. They do not stop the app, they are shown.
     pub warnings: Vec<String>,
 }
 
-/// Sadece gömülü kurallar. Hata varsa bu bir programlama hatasıdır (testler yakalar).
+/// Built-in rules only. An error here is a bug (the tests catch it).
 pub fn embedded_rules() -> Result<Vec<Rule>> {
     let mut all = Vec::new();
     for (name, text) in EMBEDDED {
@@ -50,20 +49,20 @@ pub fn embedded_rules() -> Result<Vec<Rule>> {
     let mut seen = HashSet::new();
     for rule in &all {
         if !seen.insert(rule.id.as_str()) {
-            bail!("aynı id iki kez kullanılmış: \"{}\"", rule.id);
+            bail!("duplicate rule id: \"{}\"", rule.id);
         }
     }
     Ok(all)
 }
 
-/// Kullanıcının kendi kurallarını koyabileceği klasör.
+/// Folder where users can put their own rule files.
 /// Windows: `%APPDATA%\devsweep\rules`, macOS: `~/Library/Application Support/devsweep/rules`,
 /// Linux: `~/.config/devsweep/rules`.
 pub fn user_rules_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|dir| dir.join("devsweep").join("rules"))
 }
 
-/// Gömülü kurallar + kullanıcı kuralları.
+/// Built-in rules + user rules.
 pub fn load_rules() -> Result<LoadedRules> {
     let mut rules = embedded_rules()?;
     let mut warnings = Vec::new();
@@ -73,11 +72,11 @@ pub fn load_rules() -> Result<LoadedRules> {
     Ok(LoadedRules { rules, warnings })
 }
 
-/// `dir` içindeki `.toml` dosyalarını okur. Aynı `id`'ye sahip kural gömülü
-/// olanın yerine geçer (kullanıcı bir kuralı düzeltebilsin diye).
+/// Reads the `.toml` files in `dir`. A rule with the same `id` as a
+/// built-in one replaces it (so users can fix a rule locally).
 fn add_user_rules(dir: &Path, rules: &mut Vec<Rule>, warnings: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
-        return; // klasör yoksa sorun değil
+        return; // no folder is fine
     };
 
     let mut files: Vec<PathBuf> = entries
@@ -85,7 +84,7 @@ fn add_user_rules(dir: &Path, rules: &mut Vec<Rule>, warnings: &mut Vec<String>)
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|ext| ext == "toml"))
         .collect();
-    files.sort(); // her seferinde aynı sırada yüklensin
+    files.sort(); // same order every time
 
     for file in files {
         let text = match std::fs::read_to_string(&file) {
@@ -104,7 +103,7 @@ fn add_user_rules(dir: &Path, rules: &mut Vec<Rule>, warnings: &mut Vec<String>)
                     }
                 }
             }
-            // `{e:#}` hatanın sebep zincirini de yazar: "x.toml: kural geçersiz: id ..."
+            // `{e:#}` prints the whole cause chain: "x.toml: rule is invalid: id ..."
             Err(e) => warnings.push(format!("{e:#}")),
         }
     }
@@ -129,26 +128,26 @@ mod tests {
             r#"
 [[rule]]
 id = "node-modules"
-name = "node_modules (benim)"
+name = "node_modules (mine)"
 category = "Node.js"
 kind = "project"
 safety = "caution"
 dir_name = "node_modules"
-description = "Üzerine yazıldı."
+description = "Overridden."
 
 [[rule]]
 id = "my-tool"
-name = "Benim aracım"
-category = "Diğer"
+name = "My tool"
+category = "Other"
 kind = "global"
 safety = "safe"
 paths.windows = ["{home}/.mytool/cache"]
 paths.unix = ["{home}/.mytool/cache"]
-description = "Yeni kural."
+description = "New rule."
 "#,
         )
         .unwrap();
-        fs::write(dir.path().join("broken.toml"), "bu geçerli toml değil [[").unwrap();
+        fs::write(dir.path().join("broken.toml"), "this is not valid toml [[").unwrap();
 
         let mut rules = embedded_rules().unwrap();
         let before = rules.len();
@@ -157,7 +156,7 @@ description = "Yeni kural."
 
         assert_eq!(rules.len(), before + 1);
         let node = rules.iter().find(|r| r.id == "node-modules").unwrap();
-        assert_eq!(node.name, "node_modules (benim)");
+        assert_eq!(node.name, "node_modules (mine)");
         assert_eq!(warnings.len(), 1); // broken.toml
         assert!(warnings[0].contains("broken.toml"));
     }

@@ -1,14 +1,14 @@
-//! DevSweep komut satırı aracı. Sadece argümanları okur ve core'u çağırır.
+//! DevSweep command line tool. It only reads arguments and calls the core library.
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use devsweep_core::{format_size, loader, scan_projects};
 use std::path::{Path, PathBuf};
 
-// `#[derive(Parser)]` → clap bu struct'a bakıp argüman okuma kodunu kendisi üretir.
-// `///` yorumları `devsweep --help` çıktısında açıklama olarak görünür.
+// `#[derive(Parser)]` → clap generates the argument parsing code from this struct.
+// `///` comments become the help text of `devsweep --help`.
 
-/// Geliştirici cache ve bağımlılık klasörlerini bulan temizleyici.
+/// Finds and cleans developer caches and dependency folders.
 #[derive(Parser)]
 #[command(name = "devsweep", version)]
 struct Cli {
@@ -18,14 +18,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Klasör altındaki proje klasörlerini (node_modules, target, vendor…) bulur ve listeler (hiçbir şey silmez).
+    /// Lists project folders (node_modules, target, vendor…) under a folder. Deletes nothing.
     Scan {
-        /// Taranacak klasör
+        /// Folder to scan
         path: PathBuf,
     },
 }
 
-// `Result<()>` → hata olursa anyhow mesajı yazdırıp programı hata koduyla bitirir.
+// `Result<()>` → on error, anyhow prints the message and exits with an error code.
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
@@ -36,20 +36,20 @@ fn main() -> Result<()> {
 
 fn scan(path: &Path) -> Result<()> {
     if !path.is_dir() {
-        bail!("Klasör bulunamadı: {}", path.display());
+        bail!("folder not found: {}", path.display());
     }
 
     let loaded = loader::load_rules()?;
-    println!("Taranıyor: {}\n", path.display());
+    println!("Scanning {}\n", path.display());
     let result = scan_projects(path, &loaded.rules);
 
     if result.items.is_empty() {
-        println!("Temizlenebilecek bir şey bulunamadı.");
+        println!("Nothing to clean.");
     }
 
     let mut total: u64 = 0;
     for item in &result.items {
-        // {:>10} → 10 karakter genişliğinde sağa yasla, boyutlar alt alta hizalı dursun.
+        // {:>10} → right-align in 10 characters so sizes line up.
         println!(
             "{:>10}   {:<22} {}",
             format_size(item.size),
@@ -60,12 +60,12 @@ fn scan(path: &Path) -> Result<()> {
     }
 
     println!(
-        "\nToplam: {} klasör, {}",
+        "\nTotal: {} items, {}",
         result.items.len(),
         format_size(total)
     );
     if result.errors > 0 {
-        println!("({} klasöre erişilemedi)", result.errors);
+        println!("({} folders could not be read)", result.errors);
     }
 
     Ok(())

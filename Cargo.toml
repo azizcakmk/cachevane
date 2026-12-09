@@ -1,5 +1,5 @@
-# Workspace: birden fazla Rust paketini (crate) tek projede toplar.
-# Hepsi aynı target/ klasörünü ve aynı Cargo.lock'u paylaşır.
+# Workspace: groups several Rust packages (crates) into one project.
+# They all share the same target/ folder and Cargo.lock.
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/cli"]
