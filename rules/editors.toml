@@ -1,0 +1,114 @@
+# Editörler ve IDE'ler.
+# VS Code tabanlı editörlerin klasör yapısı aynı: {appdata}/<Ad>/...
+# ({appdata} Windows'ta Roaming, macOS'ta Application Support, Linux'ta ~/.config)
+# Ayarlar (User/settings.json), eklentiler ve oturumlar hedeflenmez.
+
+# ---------- VS Code ----------
+
+[[rule]]
+id = "vscode-cache"
+name = "VS Code önbellekleri"
+category = "Editörler"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{appdata}/Code/Cache", "{appdata}/Code/Code Cache", "{appdata}/Code/GPUCache", "{appdata}/Code/CachedData"]
+paths.unix = ["{appdata}/Code/Cache", "{appdata}/Code/Code Cache", "{appdata}/Code/GPUCache", "{appdata}/Code/CachedData"]
+requires_closed = ["Code.exe", "Code", "code"]
+description = "Arayüz ve derlenmiş kod önbellekleri. Ayarlar ve eklentiler etkilenmez. VS Code kapalı olmalı."
+
+[[rule]]
+id = "vscode-vsix-cache"
+name = "VS Code eklenti indirmeleri"
+category = "Editörler"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{appdata}/Code/CachedExtensionVSIXs"]
+paths.unix = ["{appdata}/Code/CachedExtensionVSIXs"]
+description = "İndirilen eklenti paketlerinin (.vsix) kopyaları. Kurulu eklentiler etkilenmez."
+
+[[rule]]
+id = "vscode-logs"
+name = "VS Code logları"
+category = "Editörler"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{appdata}/Code/logs"]
+paths.unix = ["{appdata}/Code/logs"]
+requires_closed = ["Code.exe", "Code", "code"]
+description = "VS Code log dosyaları."
+
+[[rule]]
+id = "vscode-workspace-storage"
+name = "VS Code workspace verisi"
+category = "Editörler"
+kind = "global"
+safety = "caution"
+verified = true
+paths.windows = ["{appdata}/Code/User/workspaceStorage"]
+paths.unix = ["{appdata}/Code/User/workspaceStorage"]
+requires_closed = ["Code.exe", "Code", "code"]
+description = "Her açılan klasör için eklenti verileri (dil sunucusu indeksleri vb.). Eski projelerinki çok büyüyebilir. Silinirse açık sekmeler, workspace'e özel eklenti durumu ve yerel geçmiş sıfırlanır."
+
+# ---------- Cursor ----------
+
+[[rule]]
+id = "cursor-cache"
+name = "Cursor önbellekleri"
+category = "Editörler"
+kind = "global"
+safety = "safe"
+paths.windows = ["{appdata}/Cursor/Cache", "{appdata}/Cursor/Code Cache", "{appdata}/Cursor/GPUCache", "{appdata}/Cursor/CachedData"]
+paths.unix = ["{appdata}/Cursor/Cache", "{appdata}/Cursor/Code Cache", "{appdata}/Cursor/GPUCache", "{appdata}/Cursor/CachedData"]
+requires_closed = ["Cursor.exe", "Cursor"]
+description = "Cursor arayüz önbellekleri. Ayarlar ve eklentiler etkilenmez. Cursor kapalı olmalı."
+
+[[rule]]
+id = "cursor-workspace-storage"
+name = "Cursor workspace verisi"
+category = "Editörler"
+kind = "global"
+safety = "caution"
+paths.windows = ["{appdata}/Cursor/User/workspaceStorage"]
+paths.unix = ["{appdata}/Cursor/User/workspaceStorage"]
+requires_closed = ["Cursor.exe", "Cursor"]
+description = "Her açılan klasör için eklenti ve sohbet verileri. Silinirse workspace'e özel durum sıfırlanır."
+
+# ---------- Antigravity ----------
+
+[[rule]]
+id = "antigravity-cache"
+name = "Antigravity önbellekleri"
+category = "Editörler"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{appdata}/Antigravity/Cache", "{appdata}/Antigravity/Code Cache", "{appdata}/Antigravity/GPUCache", "{appdata}/Antigravity/CachedData"]
+paths.unix = ["{appdata}/Antigravity/Cache", "{appdata}/Antigravity/Code Cache", "{appdata}/Antigravity/GPUCache", "{appdata}/Antigravity/CachedData"]
+requires_closed = ["Antigravity.exe", "Antigravity"]
+description = "Antigravity arayüz önbellekleri. Ayarlar ve eklentiler etkilenmez. Uygulama kapalı olmalı."
+
+# ---------- JetBrains ----------
+
+[[rule]]
+id = "jetbrains-caches"
+name = "JetBrains IDE önbellekleri"
+category = "Editörler"
+kind = "global"
+safety = "safe"
+paths.windows = ["{localappdata}/JetBrains/*/caches"]
+paths.unix = ["{cache}/JetBrains/*/caches"]
+requires_closed = ["idea64.exe", "phpstorm64.exe", "webstorm64.exe", "pycharm64.exe", "rider64.exe", "clion64.exe", "goland64.exe", "rustrover64.exe", "datagrip64.exe", "idea", "phpstorm", "webstorm", "pycharm", "rider", "clion", "goland", "rustrover", "datagrip"]
+description = "IDE indeks ve önbellekleri. Bir sonraki açılışta yeniden indekslenir (büyük projelerde birkaç dakika). IDE kapalı olmalı."
+
+[[rule]]
+id = "jetbrains-logs"
+name = "JetBrains IDE logları"
+category = "Editörler"
+kind = "global"
+safety = "safe"
+paths.windows = ["{localappdata}/JetBrains/*/log"]
+paths.unix = ["{cache}/JetBrains/*/log"]
+description = "IDE log dosyaları."

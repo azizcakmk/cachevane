@@ -19,6 +19,7 @@ const EMBEDDED: &[(&str, &str)] = &[
     ("rust.toml", include_str!("../../../rules/rust.toml")),
     ("go.toml", include_str!("../../../rules/go.toml")),
     ("mobile.toml", include_str!("../../../rules/mobile.toml")),
+    ("editors.toml", include_str!("../../../rules/editors.toml")),
     // Yeni kural dosyaları bu satırın üstüne eklenir.
 ];
 
