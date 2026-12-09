@@ -1,41 +1,37 @@
 /* Cachevane styles. Colors come from variables so light and dark themes share one stylesheet. */
 
 :root {
-  --bg: #f4f3f8;
-  --bg-glow: radial-gradient(1200px 600px at 50% -10%, #e9e2fb 0%, transparent 60%);
+  --bg: #f6f7f9;
   --panel: #ffffff;
-  --glass: rgb(255 255 255 / 0.75);
-  --text: #1b1830;
-  --muted: #6c6880;
-  --border: #e3e0ec;
-  --hover: #f0edf7;
-  --accent: #6d28d9;
+  --text: #1c2330;
+  --muted: #6b7484;
+  --border: #e2e5ea;
+  --hover: #eef1f5;
+  --accent: #127a8a;
   --accent-text: #ffffff;
   --safe: #1f8a4c;
   --caution: #b7791f;
   --danger: #c53030;
-  --selected: #efe9fc;
+  --selected: #e3f2f4;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
   color: var(--text);
-  background: var(--bg-glow), var(--bg);
+  background: var(--bg);
 }
 
 :root[data-theme="dark"] {
-  --bg: #0e0c14;
-  --bg-glow: radial-gradient(1200px 600px at 50% -10%, #2a1c4a 0%, transparent 60%);
-  --panel: #18151f;
-  --glass: rgb(255 255 255 / 0.04);
-  --text: #ece9f3;
-  --muted: #8f8aa0;
-  --border: rgb(255 255 255 / 0.09);
-  --hover: rgb(255 255 255 / 0.06);
-  --accent: #8b5cf6;
-  --accent-text: #ffffff;
+  --bg: #14171c;
+  --panel: #1b1f26;
+  --text: #e6e9ee;
+  --muted: #8d96a5;
+  --border: #2b313b;
+  --hover: #232831;
+  --accent: #23a5b5;
+  --accent-text: #0b1114;
   --safe: #48bb78;
   --caution: #ecc94b;
   --danger: #fc8181;
-  --selected: rgb(139 92 246 / 0.16);
+  --selected: #1d3338;
 }
 
 * {
@@ -139,19 +135,10 @@ input[type="number"] {
   height: 7px;
   border-radius: 50%;
   background: var(--safe);
-  box-shadow: 0 0 8px var(--safe);
 }
 
 .dot.busy {
   background: var(--caution);
-  box-shadow: 0 0 8px var(--caution);
-  animation: pulse 1s ease-in-out infinite alternate;
-}
-
-@keyframes pulse {
-  to {
-    opacity: 0.35;
-  }
 }
 
 .sep {
@@ -216,7 +203,7 @@ button.link:hover:not(:disabled) {
 .overview {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 24px 140px;
+  padding: 8px 24px 90px;
 }
 
 .hero {
@@ -224,9 +211,8 @@ button.link:hover:not(:disabled) {
   margin: 0 auto;
   padding: 40px 32px 32px;
   border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
+  border-radius: 12px;
+  background: var(--panel);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -250,10 +236,6 @@ button.link:hover:not(:disabled) {
   letter-spacing: -0.02em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--text) 55%, transparent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 
 .hero-sub {
@@ -276,7 +258,7 @@ button.link:hover:not(:disabled) {
 
 button.big {
   padding: 10px 18px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 15px;
 }
 
@@ -324,10 +306,6 @@ button.big {
   color: var(--text);
 }
 
-.stat-icon {
-  margin-right: 4px;
-}
-
 .disk {
   width: min(480px, 100%);
   margin-top: 8px;
@@ -343,7 +321,7 @@ button.big {
 .disk-bar > div {
   height: 100%;
   border-radius: 4px;
-  background: linear-gradient(90deg, #f5b041, #f07c2a);
+  background: var(--muted);
 }
 
 .disk-legend {
@@ -367,20 +345,16 @@ button.big {
   overflow: hidden;
   padding: 16px 16px 14px;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--glass);
+  border-radius: 10px;
+  background: var(--panel);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 132px;
-  transition:
-    transform 0.15s,
-    border-color 0.15s;
+  min-height: 124px;
 }
 
 .card:hover:not(.empty) {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--c) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--c) 50%, var(--border));
 }
 
 .card.empty {
@@ -389,18 +363,17 @@ button.big {
 
 .mono {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
-  font-weight: 800;
-  font-size: 22px;
+  font-weight: 700;
+  font-size: 13px;
   color: var(--c);
-  background: color-mix(in srgb, var(--c) 16%, transparent);
-  transform: rotate(8deg);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
 }
 
 .card-name {
@@ -449,11 +422,14 @@ button.review {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 18px;
+  bottom: 0;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
   pointer-events: none;
 }
 
@@ -465,35 +441,31 @@ button.clean-all {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 18px 12px 20px;
-  font-size: 17px;
+  padding: 10px 14px 10px 18px;
+  font-size: 16px;
   font-weight: 600;
-  border-radius: 14px;
-  color: #fff;
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, #fff);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent));
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 8px;
+  color: var(--accent-text);
+  border: 1px solid var(--accent);
+  background: var(--accent);
 }
 
 button.clean-all:hover:not(:disabled) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 75%, #fff), var(--accent));
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 .badge-size {
-  padding: 2px 8px;
-  border-radius: 8px;
+  padding: 1px 8px;
+  border-radius: 6px;
   font-size: 13px;
-  background: rgb(255 255 255 / 0.2);
+  background: color-mix(in srgb, var(--accent-text) 18%, transparent);
 }
 
 .dock-links {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
-  border-radius: 10px;
-  background: var(--glass);
-  backdrop-filter: blur(10px);
   font-size: 13px;
 }
 

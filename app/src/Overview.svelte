@@ -116,10 +116,10 @@
       <div class="stats">
         {#if history}
           <span title="Freed by Cachevane so far, from the local log">
-            <span class="stat-icon">🗑</span><strong>{formatSize(history.freed)}</strong> freed
+            <strong>{formatSize(history.freed)}</strong> freed so far
           </span>
           <span class="sep">•</span>
-          <span><span class="stat-icon">⚡</span><strong>{history.cleaned}</strong> cleanups</span>
+          <span><strong>{history.cleaned}</strong> items cleaned</span>
         {/if}
         {#if scanned && !scanning}
           <span class="sep">•</span>
@@ -168,7 +168,7 @@
         title="Cleans every safe item that was not changed in the last {RECENT_DAYS} days. You see a preview first."
         onclick={() => onCleanAll(quickClean)}
       >
-        <span aria-hidden="true">🗑</span> Clean All <span class="badge-size">{formatSize(quickSize)}</span>
+        Clean all safe <span class="badge-size">{formatSize(quickSize)}</span>
       </button>
       <div class="dock-links">
         <button class="link" onclick={() => onReview(null)}>Review everything</button>
