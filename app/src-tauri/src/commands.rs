@@ -5,7 +5,8 @@
 //! every deletion still goes through the core's safety checks.
 
 use crate::view::{
-    CleanReport, ItemView, OutcomeView, PreviewRow, RulesInfo, ScanProgress, ScanResponse,
+    CleanProgress, CleanReport, ItemView, OutcomeView, PreviewRow, RulesInfo, ScanProgress,
+    ScanResponse,
 };
 use cachevane_core::clean::{CleanOptions, Cleaner, Method};
 use cachevane_core::process::RunningProcesses;
@@ -15,6 +16,7 @@ use cachevane_core::{Item, ScanResult, drives, loader, log, scan_global, scan_pr
 use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Instant;
 use tauri::{AppHandle, Emitter, State};
 
 /// State shared by all commands.
@@ -74,6 +76,7 @@ pub async fn scan(
     state: State<'_, AppState>,
     request: ScanRequest,
 ) -> Result<ScanResponse, String> {
+    let started = Instant::now();
     let worker_app = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || run_scan(&worker_app, &request))
         .await
@@ -94,6 +97,7 @@ pub async fn scan(
         items,
         errors: result.errors,
         tracked_skipped: result.tracked_skipped,
+        elapsed_ms: started.elapsed().as_millis() as u64,
     })
 }
 
@@ -199,6 +203,7 @@ pub fn preview(
 /// confirms that the user typed the confirmation word.
 #[tauri::command]
 pub async fn clean(
+    app: AppHandle,
     state: State<'_, AppState>,
     generation: u64,
     ids: Vec<usize>,
@@ -214,12 +219,32 @@ pub async fn clean(
     }
 
     let options = choices.options();
-    let outcomes = tauri::async_runtime::spawn_blocking(move || {
+    let started = Instant::now();
+    let (outcomes, log_path) = tauri::async_runtime::spawn_blocking(move || {
         let mut cleaner = Cleaner::new(options, RunningProcesses::snapshot());
-        items
-            .into_iter()
-            .map(|(id, item)| (id, item.rule.name.clone(), cleaner.clean(&item)))
-            .collect::<Vec<_>>()
+        let total = items.len();
+        let mut freed = 0;
+        let mut log_path = None;
+        let mut outcomes = Vec::with_capacity(total);
+        for (done, (id, item)) in items.into_iter().enumerate() {
+            let _ = app.emit(
+                "clean-progress",
+                CleanProgress {
+                    done,
+                    total,
+                    freed,
+                    current: item.path.display().to_string(),
+                },
+            );
+            let outcome = cleaner.clean(&item);
+            freed += outcome.freed;
+            // Logged right away, so the log is complete even if the app is closed midway.
+            if let Ok(path) = log::append(std::slice::from_ref(&outcome)) {
+                log_path = Some(path.display().to_string());
+            }
+            outcomes.push((id, item.rule.name.clone(), outcome));
+        }
+        (outcomes, log_path)
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -239,11 +264,9 @@ pub async fn clean(
         }
     }
 
-    let raw: Vec<_> = outcomes.iter().map(|(_, _, o)| o.clone()).collect();
-    let log_path = log::append(&raw).ok().map(|p| p.display().to_string());
-
     Ok(CleanReport {
-        freed: raw.iter().map(|o| o.freed).sum(),
+        freed: outcomes.iter().map(|(_, _, o)| o.freed).sum(),
+        elapsed_ms: started.elapsed().as_millis() as u64,
         outcomes: outcomes
             .iter()
             .map(|(id, name, outcome)| OutcomeView::new(*id, name, outcome))

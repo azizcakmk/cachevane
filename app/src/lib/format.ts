@@ -13,6 +13,14 @@ export function formatSize(bytes: number): string {
   return unit === 0 ? `${bytes} B` : `${size.toFixed(1)} ${UNITS[unit]}`;
 }
 
+/** 850 → "0.9 s", 75000 → "1 min 15 s". */
+export function formatDuration(ms: number): string {
+  const secs = ms / 1000;
+  if (secs < 60) return `${secs.toFixed(1)} s`;
+  const whole = Math.floor(secs);
+  return `${Math.floor(whole / 60)} min ${whole % 60} s`;
+}
+
 /** How long ago something last changed: "today", "3 days ago", "2 years ago". */
 export function formatAge(days: number | null): string {
   if (days === null) return "–";

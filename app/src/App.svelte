@@ -4,7 +4,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import * as api from "./lib/api";
   import type { Item, Safety, ScanProgress } from "./lib/api";
-  import { errorText, formatAge, formatSize, RECENT_DAYS, SAFETY_HELP } from "./lib/format";
+  import { errorText, formatAge, formatDuration, formatSize, RECENT_DAYS, SAFETY_HELP } from "./lib/format";
   import CleanDialog from "./CleanDialog.svelte";
   import wordmarkDark from "./assets/wordmark-dark.png";
   import wordmarkLight from "./assets/wordmark-light.png";
@@ -18,6 +18,7 @@
   let problem = $state<string | null>(null);
   let notes = $state<string[]>([]);
   let ruleCount = $state(0);
+  let scanMs = $state<number | null>(null);
 
   const selected = new SvelteSet<number>();
   let category = $state<string | null>(null);
@@ -94,6 +95,7 @@
       const result = await api.scan(request);
       items = result.items;
       generation = result.generation;
+      scanMs = result.elapsedMs;
       scanned = true;
       rowLimit = 300;
       const extra: string[] = [];
@@ -143,6 +145,7 @@
       {#if scanned}
         <span class="big">{formatSize(cleanableTotal)}</span>
         <span class="muted">can be cleaned</span>
+        {#if scanMs !== null}<span class="muted small">· scanned in {formatDuration(scanMs)}</span>{/if}
       {/if}
     </div>
     <div class="actions">
