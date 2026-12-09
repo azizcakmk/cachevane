@@ -5,10 +5,13 @@ mod output;
 
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use devsweep_core::clean::{CleanOptions, Cleaner};
 use devsweep_core::filter::{self, Filter};
+use devsweep_core::process::RunningProcesses;
 use devsweep_core::rules::Safety;
 use devsweep_core::vars::Vars;
-use devsweep_core::{Item, ScanResult, drives, loader, scan_global, scan_projects};
+use devsweep_core::{Item, ScanResult, drives, loader, log, scan_global, scan_projects};
+use std::io::Write;
 use std::path::PathBuf;
 
 // `#[derive(Parser)]` → clap generates the argument parsing code from these structs.
@@ -26,6 +29,8 @@ struct Cli {
 enum Command {
     /// Lists what can be cleaned. Deletes nothing.
     Scan(ScanArgs),
+    /// Shows a preview, asks, then cleans. Only `safe` items unless --level is given.
+    Clean(CleanArgs),
     /// Lists all known rules.
     Rules,
 }
@@ -52,13 +57,37 @@ struct ScanArgs {
     #[arg(long, value_name = "SIZE", value_parser = parse_size)]
     min_size: Option<u64>,
 
-    /// Highest safety level to include
-    #[arg(long, value_enum, default_value_t = Level::Danger)]
-    level: Level,
+    /// Highest safety level to include [scan: danger, clean: safe]
+    #[arg(long, value_enum)]
+    level: Option<Level>,
 
     /// Only these rules (repeatable), see `devsweep rules`
     #[arg(long = "rule", value_name = "ID")]
     rules: Vec<String>,
+}
+
+/// Options of `devsweep clean`.
+#[derive(Args)]
+struct CleanArgs {
+    #[command(flatten)]
+    scan: ScanArgs,
+
+    /// Only show what would be deleted
+    #[arg(long)]
+    dry_run: bool,
+
+    /// Move everything to the trash instead of deleting permanently
+    /// (`danger` items always go to the trash)
+    #[arg(long)]
+    trash: bool,
+
+    /// Do not ask for confirmation (`danger` items still ask)
+    #[arg(long, short)]
+    yes: bool,
+
+    /// Delete folders instead of running the tools' own clean commands
+    #[arg(long)]
+    no_commands: bool,
 }
 
 /// `--level` values. clap's `ValueEnum` turns them into `safe` / `caution` / `danger`.
@@ -85,10 +114,11 @@ fn main() -> Result<()> {
 
     match cli.command {
         Command::Scan(args) => {
-            let result = collect(&args)?;
+            let result = collect(&args, Safety::Danger)?;
             output::print_items(&result);
             Ok(())
         }
+        Command::Clean(args) => run_clean(&args),
         Command::Rules => {
             let loaded = loader::load_rules()?;
             output::print_warnings(&loaded.warnings);
@@ -99,7 +129,8 @@ fn main() -> Result<()> {
 }
 
 /// Runs the scans asked for in `args` and applies the filters.
-fn collect(args: &ScanArgs) -> Result<ScanResult> {
+/// `default_level` is used when `--level` is not given.
+fn collect(args: &ScanArgs, default_level: Safety) -> Result<ScanResult> {
     if args.paths.is_empty() && !args.global && !args.all {
         bail!("nothing to scan: give a folder, --global or --all (see `devsweep scan --help`)");
     }
@@ -112,7 +143,13 @@ fn collect(args: &ScanArgs) -> Result<ScanResult> {
     let loaded = loader::load_rules()?;
     output::print_warnings(&loaded.warnings);
 
-    let mut roots = args.paths.clone();
+    // Rebuilding the path from its parts gives it the OS separator
+    // ("C:/a/b" → "C:\a\b" on Windows) so printed paths look consistent.
+    let mut roots: Vec<PathBuf> = args
+        .paths
+        .iter()
+        .map(|p| p.components().collect())
+        .collect();
     if args.all {
         roots.extend(drives::local_disk_roots());
     }
@@ -131,12 +168,113 @@ fn collect(args: &ScanArgs) -> Result<ScanResult> {
     let filter = Filter {
         older_than_days: args.older_than,
         min_size: args.min_size,
-        max_safety: args.level.to_safety(),
+        max_safety: args.level.map_or(default_level, Level::to_safety),
         rule_ids: args.rules.clone(),
     };
     let items: Vec<Item> = filter::apply(std::mem::take(&mut result.items), &filter);
     result.items = items;
     Ok(result)
+}
+
+/// `devsweep clean`: scan, preview, confirm, clean, log.
+fn run_clean(args: &CleanArgs) -> Result<()> {
+    let result = collect(&args.scan, Safety::Safe)?;
+    let items: Vec<Item> = result
+        .items
+        .into_iter()
+        .filter(|item| !item.rule.report_only)
+        .collect();
+    if items.is_empty() {
+        println!("Nothing to clean.");
+        return Ok(());
+    }
+
+    let options = CleanOptions {
+        prefer_trash: args.trash,
+        skip_commands: args.no_commands,
+    };
+    let mut cleaner = Cleaner::new(options, RunningProcesses::snapshot());
+    output::print_preview(&items, &cleaner);
+
+    if args.dry_run {
+        println!(
+            "
+Dry run: nothing was deleted."
+        );
+        return Ok(());
+    }
+
+    let ready: Vec<&Item> = items
+        .iter()
+        .filter(|item| cleaner.blocking_apps(item).is_empty())
+        .collect();
+    if ready.is_empty() {
+        println!(
+            "
+Nothing can be cleaned right now: close the apps listed above first."
+        );
+        return Ok(());
+    }
+    if !confirm(&ready, args.yes)? {
+        println!("Cancelled. Nothing was deleted.");
+        return Ok(());
+    }
+
+    println!();
+    let mut outcomes = Vec::new();
+    for item in ready {
+        let outcome = cleaner.clean(item);
+        output::print_outcome(&outcome);
+        outcomes.push(outcome);
+    }
+    output::print_clean_summary(&outcomes);
+
+    match log::append(&outcomes) {
+        Ok(path) => println!("Log: {}", path.display()),
+        Err(e) => eprintln!("warning: could not write the log: {e:#}"),
+    }
+    Ok(())
+}
+
+/// Asks before deleting. `danger` items always need the word "delete" typed,
+/// even with --yes, because they may hold the user's own data.
+fn confirm(items: &[&Item], yes: bool) -> Result<bool> {
+    let danger: Vec<&&Item> = items
+        .iter()
+        .filter(|item| item.rule.safety == Safety::Danger)
+        .collect();
+    if !danger.is_empty() {
+        println!(
+            "
+These may contain your own data. They will be moved to the trash:"
+        );
+        for item in danger {
+            println!("  {} - {}", item.rule.name, item.path.display());
+            println!("    {}", item.rule.description);
+        }
+        return Ok(ask("Type \"delete\" to continue: ")? == "delete");
+    }
+    if yes {
+        return Ok(true);
+    }
+    let total: u64 = items.iter().map(|item| item.size).sum();
+    let question = format!(
+        "
+Clean {} items ({})? [y/N] ",
+        items.len(),
+        devsweep_core::format_size(total)
+    );
+    let answer = ask(&question)?.to_lowercase();
+    Ok(answer == "y" || answer == "yes")
+}
+
+/// Prints `prompt` and reads one line. End of input counts as "no answer".
+fn ask(prompt: &str) -> Result<String> {
+    print!("{prompt}");
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line)?;
+    Ok(line.trim().to_string())
 }
 
 /// "500MB" → bytes. Units: B, KB, MB, GB, TB (1024 based). No unit = MB.

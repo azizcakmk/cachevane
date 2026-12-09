@@ -1,5 +1,6 @@
 //! Printing scan results and rules as plain text tables.
 
+use devsweep_core::clean::{Cleaner, Method, Outcome};
 use devsweep_core::rules::{Rule, Safety};
 use devsweep_core::{Item, ScanResult, format_size};
 use std::time::SystemTime;
@@ -137,4 +138,93 @@ pub fn print_rules(rules: &[Rule]) {
         println!();
     }
     println!("{} rules. Details and paths: rules/*.toml", rules.len());
+}
+
+/// Preview before cleaning: what will happen to each item.
+pub fn print_preview(items: &[Item], cleaner: &Cleaner) {
+    println!(
+        "{:>10}  {:<8} {:<34} {:<26} PATH",
+        "SIZE", "SAFETY", "WHAT", "HOW"
+    );
+    let mut permanent = 0;
+    let mut trash = 0;
+    let mut blocked = 0;
+    for item in items {
+        let running = cleaner.blocking_apps(item);
+        let how = if !running.is_empty() {
+            blocked += item.size;
+            format!("blocked: close {}", running.join(", "))
+        } else if let Some(command) = cleaner.command_for(item) {
+            permanent += item.size;
+            format!("run `{command}`")
+        } else {
+            let method = cleaner.method(item);
+            match method {
+                Method::Permanent => permanent += item.size,
+                Method::Trash => trash += item.size,
+            }
+            method.as_str().to_string()
+        };
+        println!(
+            "{:>10}  {:<8} {:<34} {:<26} {}",
+            format_size(item.size),
+            item.rule.safety.as_str(),
+            item.rule.name,
+            how,
+            item.path.display()
+        );
+    }
+
+    println!();
+    println!("Frees right away:   {}", format_size(permanent));
+    if trash > 0 {
+        println!(
+            "Moved to the trash: {} (space is freed when the trash is emptied)",
+            format_size(trash)
+        );
+    }
+    if blocked > 0 {
+        println!(
+            "Blocked:            {} (close the apps above and run again)",
+            format_size(blocked)
+        );
+    }
+}
+
+/// One line per cleaned item, plus its problems.
+pub fn print_outcome(outcome: &Outcome) {
+    if let Some(reason) = &outcome.skipped {
+        println!("  skipped  {} ({reason})", outcome.path.display());
+        return;
+    }
+    let how = match &outcome.command {
+        Some(command) => format!("ran `{command}`"),
+        None => outcome.method.as_str().to_string(),
+    };
+    println!(
+        "{:>10}  {:<12} {}",
+        format_size(outcome.freed),
+        how,
+        outcome.path.display()
+    );
+    for error in &outcome.errors {
+        println!("            ! {error}");
+    }
+}
+
+/// Totals after cleaning.
+pub fn print_clean_summary(outcomes: &[Outcome]) {
+    let freed: u64 = outcomes.iter().map(|o| o.freed).sum();
+    let problems: usize = outcomes.iter().map(|o| o.errors.len()).sum();
+    println!();
+    println!("Done: {} cleaned.", format_size(freed));
+    if outcomes
+        .iter()
+        .any(|o| o.method == Method::Trash && o.freed > 0)
+    {
+        println!("Items in the trash still use disk space until you empty it.");
+    }
+    if problems > 0 {
+        println!("{problems} files or folders could not be deleted (in use or no permission).");
+    }
 }
