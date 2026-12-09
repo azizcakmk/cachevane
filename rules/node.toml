@@ -1,0 +1,146 @@
+# Node.js ekosistemi: npm, yarn, pnpm, bun ve framework build klasörleri.
+# Format için: project.md bölüm 5 / CONTRIBUTING.md
+
+# ---------- Proje klasörleri ----------
+
+[[rule]]
+id = "node-modules"
+name = "node_modules"
+category = "Node.js"
+kind = "project"
+safety = "safe"
+verified = true
+dir_name = "node_modules"
+marker = ["package.json"]
+description = "Projenin bağımlılıkları. `npm install` (veya yarn/pnpm/bun) ile geri gelir."
+
+[[rule]]
+id = "next-build"
+name = ".next (Next.js)"
+category = "Node.js"
+kind = "project"
+safety = "safe"
+dir_name = ".next"
+marker = ["package.json"]
+description = "Next.js build ve geliştirme önbelleği. `next build` / `next dev` ile yeniden oluşur."
+
+[[rule]]
+id = "nuxt-build"
+name = ".nuxt (Nuxt)"
+category = "Node.js"
+kind = "project"
+safety = "safe"
+dir_name = ".nuxt"
+marker = ["package.json"]
+description = "Nuxt'ın ürettiği geçici dosyalar. `nuxt dev` / `nuxt build` ile yeniden oluşur."
+
+[[rule]]
+id = "turbo-cache"
+name = ".turbo (Turborepo)"
+category = "Node.js"
+kind = "project"
+safety = "safe"
+dir_name = ".turbo"
+marker = ["package.json"]
+description = "Turborepo görev önbelleği. Silinirse görevler bir kez baştan çalışır."
+
+[[rule]]
+id = "parcel-cache"
+name = ".parcel-cache"
+category = "Node.js"
+kind = "project"
+safety = "safe"
+dir_name = ".parcel-cache"
+marker = ["package.json"]
+description = "Parcel bundler önbelleği. Bir sonraki build'de yeniden oluşur."
+
+[[rule]]
+id = "svelte-kit"
+name = ".svelte-kit"
+category = "Node.js"
+kind = "project"
+safety = "safe"
+dir_name = ".svelte-kit"
+marker = ["package.json"]
+description = "SvelteKit'in ürettiği dosyalar. `vite dev` / `vite build` ile yeniden oluşur."
+
+[[rule]]
+id = "angular-cache"
+name = ".angular (Angular)"
+category = "Node.js"
+kind = "project"
+safety = "safe"
+dir_name = ".angular"
+marker = ["angular.json"]
+description = "Angular CLI build önbelleği. Bir sonraki build'de yeniden oluşur."
+
+# ---------- Global cache'ler ----------
+
+[[rule]]
+id = "npm-cache"
+name = "npm cache"
+category = "Node.js"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{localappdata}/npm-cache/_cacache"]
+paths.unix = ["{home}/.npm/_cacache"]
+clean_command = "npm cache clean --force"
+description = "npm'in indirdiği paketlerin önbelleği. Silinirse gerektiğinde yeniden indirilir."
+
+[[rule]]
+id = "npx-cache"
+name = "npx cache"
+category = "Node.js"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{localappdata}/npm-cache/_npx"]
+paths.unix = ["{home}/.npm/_npx"]
+description = "`npx` ile çalıştırılan araçların indirilmiş kopyaları. Bir sonraki `npx` çağrısında yeniden indirilir."
+
+[[rule]]
+id = "npm-logs"
+name = "npm logları"
+category = "Node.js"
+kind = "global"
+safety = "safe"
+verified = true
+paths.windows = ["{localappdata}/npm-cache/_logs"]
+paths.unix = ["{home}/.npm/_logs"]
+description = "npm hata ve çalışma logları."
+
+[[rule]]
+id = "yarn-cache"
+name = "Yarn cache"
+category = "Node.js"
+kind = "global"
+safety = "safe"
+paths.windows = ["{localappdata}/Yarn/Cache"]
+paths.macos = ["{cache}/Yarn"]
+paths.linux = ["{cache}/yarn"]
+clean_command = "yarn cache clean"
+description = "Yarn (v1) paket önbelleği. Gerektiğinde yeniden indirilir."
+
+[[rule]]
+id = "pnpm-store"
+name = "pnpm store"
+category = "Node.js"
+kind = "global"
+safety = "caution"
+paths.windows = ["{localappdata}/pnpm/store"]
+paths.macos = ["{home}/Library/pnpm/store"]
+paths.linux = ["{localappdata}/pnpm/store"]
+clean_command = "pnpm store prune"
+description = "pnpm'in ortak paket deposu. `pnpm store prune` sadece kullanılmayan paketleri siler; depo tamamen silinirse tüm projelerde yeniden indirme gerekir."
+
+[[rule]]
+id = "bun-cache"
+name = "Bun cache"
+category = "Node.js"
+kind = "global"
+safety = "safe"
+paths.windows = ["{home}/.bun/install/cache"]
+paths.unix = ["{home}/.bun/install/cache"]
+clean_command = "bun pm cache rm"
+description = "Bun paket önbelleği. Gerektiğinde yeniden indirilir."
