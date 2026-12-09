@@ -1,0 +1,175 @@
+<script lang="ts">
+  import * as api from "./lib/api";
+  import type { CleanReport, Item, PreviewRow } from "./lib/api";
+  import { errorText, formatSize } from "./lib/format";
+
+  interface Props {
+    generation: number;
+    items: Item[];
+    onClose: () => void;
+    onCleaned: (ids: number[]) => void;
+  }
+  let { generation, items, onClose, onCleaned }: Props = $props();
+
+  // The word the user must type to clean items that may hold their data.
+  const CONFIRM_WORD = "delete";
+
+  let preferTrash = $state(false);
+  let skipCommands = $state(false);
+  let rows = $state<PreviewRow[]>([]);
+  let typed = $state("");
+  let busy = $state(false);
+  let problem = $state<string | null>(null);
+  let report = $state<CleanReport | null>(null);
+
+  const byId = $derived(new Map(items.map((i) => [i.id, i])));
+  const ready = $derived(rows.filter((r) => r.how !== "blocked"));
+  const blocked = $derived(rows.filter((r) => r.how === "blocked"));
+  const dangerItems = $derived(
+    ready.map((r) => byId.get(r.id)).filter((i): i is Item => i?.safety === "danger"),
+  );
+  const freesNow = $derived(sizeOf(ready.filter((r) => r.how !== "trash")));
+  const toTrash = $derived(sizeOf(ready.filter((r) => r.how === "trash")));
+  const canClean = $derived(
+    !busy && ready.length > 0 && (dangerItems.length === 0 || typed.trim() === CONFIRM_WORD),
+  );
+
+  function sizeOf(list: PreviewRow[]): number {
+    return list.reduce((sum, r) => sum + (byId.get(r.id)?.size ?? 0), 0);
+  }
+
+  // Ask the backend how each item would be cleaned, again whenever an option changes.
+  $effect(() => {
+    const choices = { preferTrash, skipCommands };
+    const ids = items.map((i) => i.id);
+    api
+      .preview(generation, ids, choices)
+      .then((result) => (rows = result))
+      .catch((e) => (problem = errorText(e)));
+  });
+
+  function describe(row: PreviewRow): string {
+    switch (row.how) {
+      case "blocked":
+        return `Close ${row.blockedBy.join(", ")} first`;
+      case "command":
+        return `Run \`${row.command}\``;
+      case "trash":
+        return "Move to trash";
+      default:
+        return "Delete permanently";
+    }
+  }
+
+  async function runClean() {
+    busy = true;
+    problem = null;
+    try {
+      report = await api.clean(
+        generation,
+        ready.map((r) => r.id),
+        { preferTrash, skipCommands },
+        dangerItems.length > 0 && typed.trim() === CONFIRM_WORD,
+      );
+      const done = report.outcomes.filter((o) => !o.skipped && o.errors.length === 0);
+      onCleaned(done.map((o) => o.id));
+    } catch (e) {
+      problem = errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && !busy && onClose()}>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    {#if report}
+      <h2 id="dialog-title">Freed {formatSize(report.freed)}</h2>
+      <div class="list">
+        {#each report.outcomes as outcome (outcome.id)}
+          <div class="line">
+            <span class="size">{outcome.skipped ? "–" : formatSize(outcome.freed)}</span>
+            <span>
+              <strong>{outcome.name}</strong>
+              <span class="muted">{outcome.skipped ?? outcome.how}</span>
+              <div class="path muted">{outcome.path}</div>
+              {#each outcome.errors as error, index (index)}
+                <div class="error-text">{error}</div>
+              {/each}
+            </span>
+          </div>
+        {/each}
+      </div>
+      {#if report.outcomes.some((o) => o.how === "moved to trash" && o.freed > 0)}
+        <p class="muted">Items in the trash still use disk space until you empty it.</p>
+      {/if}
+      {#if report.logPath}<p class="muted small">Log: {report.logPath}</p>{/if}
+      <div class="buttons">
+        <button class="primary" onclick={onClose}>Close</button>
+      </div>
+    {:else}
+      <h2 id="dialog-title">Clean {items.length} items?</h2>
+
+      <div class="list">
+        {#each rows as row (row.id)}
+          {@const item = byId.get(row.id)}
+          {#if item}
+            <div class="line" class:blocked={row.how === "blocked"}>
+              <span class="size">{formatSize(item.size)}</span>
+              <span>
+                <strong>{item.name}</strong>
+                <span class="badge {item.safety}">{item.safety}</span>
+                <span class="muted">{describe(row)}</span>
+                <div class="path muted">{item.path}</div>
+              </span>
+            </div>
+          {/if}
+        {/each}
+      </div>
+
+      <div class="summary">
+        <div>Frees right away: <strong>{formatSize(freesNow)}</strong></div>
+        {#if toTrash > 0}
+          <div>Moved to the trash: <strong>{formatSize(toTrash)}</strong>
+            <span class="muted">(space is freed when you empty the trash)</span></div>
+        {/if}
+        {#if blocked.length > 0}
+          <div class="muted">{blocked.length} items are skipped until their apps are closed.</div>
+        {/if}
+      </div>
+
+      <label class="option">
+        <input type="checkbox" bind:checked={preferTrash} />
+        Move everything to the trash instead of deleting permanently
+      </label>
+      <label class="option">
+        <input type="checkbox" bind:checked={skipCommands} />
+        Delete folders instead of running the tools' own clean commands
+      </label>
+
+      {#if dangerItems.length > 0}
+        <div class="danger-box">
+          <strong>These may contain your own data.</strong> They will be moved to the trash.
+          <ul>
+            {#each dangerItems as item (item.id)}
+              <li><strong>{item.name}</strong> – {item.description}</li>
+            {/each}
+          </ul>
+          <label>
+            Type <code>{CONFIRM_WORD}</code> to include them:
+            <input type="text" bind:value={typed} autocomplete="off" spellcheck="false" />
+          </label>
+        </div>
+      {/if}
+
+      {#if problem}<div class="error-text">{problem}</div>{/if}
+
+      <div class="buttons">
+        <button onclick={onClose} disabled={busy}>Cancel</button>
+        <button class="primary" onclick={runClean} disabled={!canClean}>
+          {busy ? "Cleaning…" : `Clean ${ready.length} items`}
+        </button>
+      </div>
+    {/if}
+  </div>
+</div>
