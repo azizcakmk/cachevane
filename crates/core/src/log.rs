@@ -56,6 +56,41 @@ pub fn append_to(path: &Path, outcomes: &[Outcome]) -> Result<()> {
     Ok(())
 }
 
+/// Everything Cachevane has cleaned so far, from the log.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Totals {
+    /// Bytes freed in total.
+    pub freed: u64,
+    /// Number of items cleaned (fully or partly).
+    pub cleaned: usize,
+}
+
+/// Totals from the default log file. No log yet means zero.
+pub fn totals() -> Totals {
+    log_path()
+        .map(|path| totals_from(&path))
+        .unwrap_or_default()
+}
+
+/// Adds up the `ok` and `partial` lines of a log file.
+pub fn totals_from(path: &Path) -> Totals {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Totals::default();
+    };
+    let mut totals = Totals::default();
+    for line in text.lines() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        if fields.len() < 4 || !matches!(fields[1], "ok" | "partial") {
+            continue;
+        }
+        if let Ok(bytes) = fields[3].parse::<u64>() {
+            totals.freed += bytes;
+            totals.cleaned += 1;
+        }
+    }
+    totals
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,5 +117,30 @@ mod tests {
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2);
         assert!(lines[0].contains("\tok\tpermanent\t1234\tnode-modules\t"));
+    }
+
+    #[test]
+    fn totals_add_up_cleaned_items_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clean.log");
+        std::fs::write(
+            &path,
+            "t\tok\tpermanent\t100\tnode-modules\t/a\t\n\
+             t\tskipped\tclose Code first\t0\tvscode\t/b\t\n\
+             t\tpartial\ttrash\t50\tcargo-target\t/c\tin use\n\
+             broken line\n",
+        )
+        .unwrap();
+        assert_eq!(
+            totals_from(&path),
+            Totals {
+                freed: 150,
+                cleaned: 2
+            }
+        );
+        assert_eq!(
+            totals_from(&dir.path().join("missing.log")),
+            Totals::default()
+        );
     }
 }

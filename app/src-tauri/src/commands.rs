@@ -5,8 +5,8 @@
 //! every deletion still goes through the core's safety checks.
 
 use crate::view::{
-    CleanProgress, CleanReport, ItemView, OutcomeView, PreviewRow, RulesInfo, ScanProgress,
-    ScanResponse,
+    CleanProgress, CleanReport, HistoryView, ItemView, OutcomeView, PreviewRow, RulesInfo,
+    ScanProgress, ScanResponse,
 };
 use cachevane_core::clean::{CleanOptions, Cleaner, Method};
 use cachevane_core::process::RunningProcesses;
@@ -78,9 +78,11 @@ pub async fn scan(
 ) -> Result<ScanResponse, String> {
     let started = Instant::now();
     let worker_app = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || run_scan(&worker_app, &request))
-        .await
-        .map_err(|e| e.to_string())??;
+    let (result, disk_paths) =
+        tauri::async_runtime::spawn_blocking(move || run_scan(&worker_app, &request))
+            .await
+            .map_err(|e| e.to_string())??;
+    let disk = drives::space_of(&disk_paths).map(Into::into);
 
     let mut scan = state.scan.lock().map_err(|e| e.to_string())?;
     scan.generation += 1;
@@ -98,10 +100,18 @@ pub async fn scan(
         errors: result.errors,
         tracked_skipped: result.tracked_skipped,
         elapsed_ms: started.elapsed().as_millis() as u64,
+        disk,
     })
 }
 
-fn run_scan(app: &AppHandle, request: &ScanRequest) -> Result<ScanResult, String> {
+/// Space freed and items cleaned so far, from the local log.
+#[tauri::command]
+pub fn history() -> HistoryView {
+    log::totals().into()
+}
+
+/// Scans and returns the results plus the paths whose disks were scanned.
+fn run_scan(app: &AppHandle, request: &ScanRequest) -> Result<(ScanResult, Vec<PathBuf>), String> {
     let rules: Vec<Rule> = loader::load_rules().map_err(|e| format!("{e:#}"))?.rules;
 
     let mut roots: Vec<PathBuf> = Vec::new();
@@ -138,7 +148,14 @@ fn run_scan(app: &AppHandle, request: &ScanRequest) -> Result<ScanResult, String
         result.merge(scan_projects(root, &rules));
     }
     progress("Done".into(), &result);
-    Ok(result)
+
+    let mut disk_paths = roots;
+    if request.global
+        && let Some(home) = dirs_home()
+    {
+        disk_paths.push(home);
+    }
+    Ok((result, disk_paths))
 }
 
 /// Takes the items with these ids from the latest scan.
@@ -273,4 +290,9 @@ pub async fn clean(
             .collect(),
         log_path,
     })
+}
+
+/// The user's home folder (where most global caches live).
+fn dirs_home() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
 }

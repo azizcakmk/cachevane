@@ -12,6 +12,7 @@ export interface Item {
   name: string;
   category: string;
   safety: Safety;
+  kind: "project" | "global";
   description: string;
   verified: boolean;
   reportOnly: boolean;
@@ -27,6 +28,17 @@ export interface ScanResponse {
   errors: number;
   trackedSkipped: number;
   elapsedMs: number;
+  disk: DiskView | null;
+}
+
+export interface DiskView {
+  total: number;
+  free: number;
+}
+
+export interface HistoryView {
+  freed: number;
+  cleaned: number;
 }
 
 export interface ScanProgress {
@@ -83,6 +95,8 @@ export interface ScanRequest {
 }
 
 export const loadRules = () => invoke<RulesInfo>("load_rules");
+
+export const history = () => invoke<HistoryView>("history");
 
 export const scan = (request: ScanRequest) => invoke<ScanResponse>("scan", { request });
 

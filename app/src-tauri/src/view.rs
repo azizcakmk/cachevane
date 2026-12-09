@@ -5,6 +5,9 @@
 
 use cachevane_core::Item;
 use cachevane_core::clean::{Method, Outcome};
+use cachevane_core::drives::Space;
+use cachevane_core::log::Totals;
+use cachevane_core::rules::Kind;
 use serde::Serialize;
 use std::time::SystemTime;
 
@@ -19,6 +22,8 @@ pub struct ItemView {
     pub name: String,
     pub category: String,
     pub safety: &'static str,
+    /// "project" (inside a project folder) or "global" (a tool's cache).
+    pub kind: &'static str,
     pub description: String,
     pub verified: bool,
     pub report_only: bool,
@@ -37,6 +42,10 @@ impl ItemView {
             name: item.rule.name.clone(),
             category: item.rule.category.clone(),
             safety: item.rule.safety.as_str(),
+            kind: match item.rule.kind {
+                Kind::Project => "project",
+                Kind::Global => "global",
+            },
             description: item.rule.description.clone(),
             verified: item.rule.verified,
             report_only: item.rule.report_only,
@@ -63,6 +72,41 @@ pub struct ScanResponse {
     pub errors: usize,
     pub tracked_skipped: usize,
     pub elapsed_ms: u64,
+    /// Size and free space of the scanned disks.
+    pub disk: Option<DiskView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskView {
+    pub total: u64,
+    pub free: u64,
+}
+
+impl From<Space> for DiskView {
+    fn from(space: Space) -> Self {
+        DiskView {
+            total: space.total,
+            free: space.free,
+        }
+    }
+}
+
+/// What Cachevane has cleaned so far (from the local log).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryView {
+    pub freed: u64,
+    pub cleaned: usize,
+}
+
+impl From<Totals> for HistoryView {
+    fn from(totals: Totals) -> Self {
+        HistoryView {
+            freed: totals.freed,
+            cleaned: totals.cleaned,
+        }
+    }
 }
 
 /// Progress message sent while scanning (event "scan-progress").
