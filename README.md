@@ -72,8 +72,17 @@ Pre-built binaries will be published on GitHub Releases. For now, build from sou
 ```sh
 git clone <repo-url> cachevane
 cd cachevane
-cargo build --release
+cargo build --release -p cachevane
 ./target/release/cachevane --help
+```
+
+Desktop app (needs [Node.js](https://nodejs.org) too):
+
+```sh
+cd app
+npm ci
+npx tauri build --no-bundle
+../target/release/cachevane-app
 ```
 
 Windows needs the "Desktop development with C++" workload of Visual Studio (Build Tools) for the linker.
@@ -83,14 +92,17 @@ Windows needs the "Desktop development with C++" workload of Visual Studio (Buil
 ```text
 crates/core   all logic: rules, scanning, safety checks, cleaning (library)
 crates/cli    the `cachevane` command line tool (thin layer over core)
+app/          the desktop app: Tauri 2 + Svelte 5 (thin layer over core)
 rules/        TOML rule files, embedded into the binary at build time
 ```
 
-A desktop app (Tauri) on top of the same core is planned.
+The desktop app is about 10 MB and uses the system WebView. It has no
+network access: the page's Content Security Policy only allows its own
+files, and the UI can only send ids of scanned items to clean, never paths.
 
 ## Status
 
-Early but usable from the command line. Windows is the main target; macOS and Linux are supported by the code and rules, with fewer rules verified there. Rules marked `*` (unverified) have not been checked on a real machine yet; reports and fixes are welcome.
+Early but usable, from the command line or the desktop app. Windows is the main target; macOS and Linux are supported by the code and rules, with fewer rules verified there. Rules marked `*` (unverified) have not been checked on a real machine yet; reports and fixes are welcome.
 
 ## License
 
