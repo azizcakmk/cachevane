@@ -13,6 +13,7 @@ use cachevane_core::{Item, ScanResult, drives, loader, log, scan_global, scan_pr
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::io::Write;
 use std::path::PathBuf;
+use std::time::Instant;
 
 // `#[derive(Parser)]` → clap generates the argument parsing code from these structs.
 // `///` comments become the help text of `cachevane --help`.
@@ -85,7 +86,7 @@ struct CleanArgs {
     #[arg(long, short)]
     yes: bool,
 
-    /// Delete folders instead of running the tools' own clean commands
+    /// Skip tool commands (npm cache clean, composer clear-cache …) and delete the folders directly
     #[arg(long)]
     no_commands: bool,
 }
@@ -154,6 +155,7 @@ fn collect(args: &ScanArgs, default_level: Safety) -> Result<ScanResult> {
         roots.extend(drives::local_disk_roots());
     }
 
+    let started = Instant::now();
     let mut result = ScanResult::default();
     if args.global || args.all {
         eprintln!("Scanning global caches …");
@@ -163,6 +165,7 @@ fn collect(args: &ScanArgs, default_level: Safety) -> Result<ScanResult> {
         eprintln!("Scanning {} …", root.display());
         result.merge(scan_projects(root, &loaded.rules));
     }
+    eprintln!("Scanned in {}.", output::format_duration(started.elapsed()));
     eprintln!();
 
     let filter = Filter {
@@ -221,17 +224,27 @@ Nothing can be cleaned right now: close the apps listed above first."
     }
 
     println!();
+    let started = Instant::now();
     let mut outcomes = Vec::new();
+    let mut log_path = None;
+    let mut log_failed = false;
     for item in ready {
         let outcome = cleaner.clean(item);
         output::print_outcome(&outcome);
+        // Logged right away, so the log is complete even if Cachevane is stopped midway.
+        match log::append(std::slice::from_ref(&outcome)) {
+            Ok(path) => log_path = Some(path),
+            Err(e) if !log_failed => {
+                eprintln!("warning: could not write the log: {e:#}");
+                log_failed = true;
+            }
+            Err(_) => {}
+        }
         outcomes.push(outcome);
     }
-    output::print_clean_summary(&outcomes);
-
-    match log::append(&outcomes) {
-        Ok(path) => println!("Log: {}", path.display()),
-        Err(e) => eprintln!("warning: could not write the log: {e:#}"),
+    output::print_clean_summary(&outcomes, started.elapsed());
+    if let Some(path) = log_path {
+        println!("Log: {}", path.display());
     }
     Ok(())
 }
