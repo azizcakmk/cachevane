@@ -1,4 +1,4 @@
-# Rust ekosistemi.
+# Rust ecosystem.
 
 [[rule]]
 id = "cargo-target"
@@ -9,7 +9,7 @@ safety = "safe"
 verified = true
 dir_name = "target"
 marker = ["Cargo.toml"]
-description = "Cargo derleme çıktısı. `cargo build` ile yeniden oluşur (büyük projelerde uzun sürebilir)."
+description = "Cargo build output. Rebuilt by `cargo build` (can take a while for large projects)."
 
 [[rule]]
 id = "cargo-registry"
@@ -20,14 +20,14 @@ safety = "safe"
 verified = true
 paths.windows = ["{home}/.cargo/registry"]
 paths.unix = ["{home}/.cargo/registry"]
-description = "crates.io'dan indirilen paketlerin önbelleği. Gerektiğinde yeniden indirilir."
+description = "Cache of crates downloaded from crates.io. Downloaded again when needed."
 
 [[rule]]
 id = "cargo-git"
-name = "Cargo git bağımlılıkları"
+name = "Cargo git dependencies"
 category = "Rust"
 kind = "global"
 safety = "safe"
 paths.windows = ["{home}/.cargo/git"]
 paths.unix = ["{home}/.cargo/git"]
-description = "Git'ten çekilen bağımlılıkların önbelleği. Gerektiğinde yeniden indirilir."
+description = "Cache of dependencies fetched from git. Downloaded again when needed."
