@@ -1,37 +1,37 @@
-# Yapay zeka araçları.
+# AI tools.
 #
-# KRİTİK: Bu araçların klasörleri ayarları, giriş bilgilerini ve hafızayı da içerir.
-# Asla kök klasörün tamamı hedeflenmez; sadece belirli alt klasörler veya dosyalar.
+# CRITICAL: these tools keep settings, logins and memory in the same folders.
+# Never target the root folder of a tool; only specific subfolders or files.
 
 # ---------- Claude Desktop ----------
 
 [[rule]]
 id = "claude-desktop-cache"
-name = "Claude Desktop – önbellek"
-category = "Yapay Zeka"
+name = "Claude Desktop cache"
+category = "AI Tools"
 kind = "global"
 safety = "safe"
 paths.windows = ["{appdata}/Claude/Cache", "{appdata}/Claude/Code Cache", "{appdata}/Claude/GPUCache"]
 paths.macos = ["{appdata}/Claude/Cache", "{appdata}/Claude/Code Cache", "{appdata}/Claude/GPUCache"]
 requires_closed = ["Claude.exe", "Claude"]
-description = "Arayüzün önbelleği. Ayarlar ve oturum etkilenmez. Claude Desktop kapalı olmalı."
+description = "UI cache. Settings and login are not affected. Claude Desktop must be closed."
 
 [[rule]]
 id = "claude-desktop-logs"
-name = "Claude Desktop – loglar"
-category = "Yapay Zeka"
+name = "Claude Desktop logs"
+category = "AI Tools"
 kind = "global"
 safety = "safe"
 paths.windows = ["{appdata}/Claude/logs"]
 paths.macos = ["{home}/Library/Logs/Claude"]
-description = "Claude Desktop log dosyaları."
+description = "Claude Desktop log files."
 
 # ---------- Claude Code ----------
 
 [[rule]]
 id = "claude-code-sessions"
-name = "Claude Code – oturum kayıtları"
-category = "Yapay Zeka"
+name = "Claude Code sessions"
+category = "AI Tools"
 kind = "global"
 safety = "danger"
 verified = true
@@ -40,12 +40,12 @@ paths.unix = ["{home}/.claude/projects"]
 files = ["*.jsonl"]
 exclude_dirs = ["memory"]
 requires_closed = ["claude.exe", "claude"]
-description = "Sohbet geçmişi (.jsonl). Silinirse eski oturumlara `--resume` ile dönülemez. Hafıza dosyaları (memory/) ve ayarlar asla silinmez. Her zaman Geri Dönüşüm Kutusu'na taşınır."
+description = "Conversation history (.jsonl). Deleted sessions cannot be resumed with `--resume`. Memory files (memory/) and settings are never deleted. Always moved to the trash."
 
 [[rule]]
 id = "claude-code-shell-snapshots"
-name = "Claude Code – shell snapshot'ları"
-category = "Yapay Zeka"
+name = "Claude Code shell snapshots"
+category = "AI Tools"
 kind = "global"
 safety = "safe"
 verified = true
@@ -53,12 +53,12 @@ paths.windows = ["{home}/.claude/shell-snapshots"]
 paths.unix = ["{home}/.claude/shell-snapshots"]
 contents_only = true
 min_age_days = 1
-description = "Komut çalıştırırken alınan kabuk ortamı kopyaları. Gerektiğinde yeniden oluşur."
+description = "Copies of the shell environment taken when running commands. Created again when needed."
 
 [[rule]]
 id = "claude-code-debug"
-name = "Claude Code – debug logları"
-category = "Yapay Zeka"
+name = "Claude Code debug logs"
+category = "AI Tools"
 kind = "global"
 safety = "safe"
 verified = true
@@ -66,73 +66,73 @@ paths.windows = ["{home}/.claude/debug"]
 paths.unix = ["{home}/.claude/debug"]
 contents_only = true
 min_age_days = 1
-description = "Hata ayıklama logları."
+description = "Debug logs."
 
-# ---------- Diğer CLI ajanları ----------
+# ---------- Other CLI agents ----------
 
 [[rule]]
 id = "gemini-cli-tmp"
-name = "Gemini CLI – oturumlar"
-category = "Yapay Zeka"
+name = "Gemini CLI sessions"
+category = "AI Tools"
 kind = "global"
 safety = "danger"
 verified = true
 paths.windows = ["{home}/.gemini/tmp"]
 paths.unix = ["{home}/.gemini/tmp"]
-description = "Gemini CLI oturum kayıtları ve checkpoint'leri. Ayarlar (settings.json) ve giriş bilgileri etkilenmez. Her zaman Geri Dönüşüm Kutusu'na taşınır."
+description = "Gemini CLI session logs and checkpoints. Settings (settings.json) and login are not affected. Always moved to the trash."
 
 [[rule]]
 id = "codex-cli-sessions"
-name = "Codex CLI – oturumlar"
-category = "Yapay Zeka"
+name = "Codex CLI sessions"
+category = "AI Tools"
 kind = "global"
 safety = "danger"
 paths.windows = ["{home}/.codex/sessions"]
 paths.unix = ["{home}/.codex/sessions"]
-description = "OpenAI Codex CLI oturum kayıtları. Ayarlar etkilenmez. Her zaman Geri Dönüşüm Kutusu'na taşınır."
+description = "OpenAI Codex CLI session logs. Settings are not affected. Always moved to the trash."
 
-# ---------- Yerel modeller ----------
-# Aşama 5'te model bazında listelenecek; şimdilik klasör toplamı.
+# ---------- Local models ----------
+# Listed per model in phase 5; for now as a folder total.
 
 [[rule]]
 id = "ollama-models"
-name = "Ollama modelleri"
-category = "Yapay Zeka"
+name = "Ollama models"
+category = "AI Tools"
 kind = "global"
 safety = "caution"
 paths.windows = ["{home}/.ollama/models"]
 paths.unix = ["{home}/.ollama/models"]
 requires_closed = ["ollama.exe", "ollama", "ollama app.exe"]
-description = "İndirilmiş yerel modeller (GB'larca). Silinirse `ollama pull` ile yeniden indirilmeleri gerekir. Tek tek silmek için: `ollama rm <model>`."
+description = "Downloaded local models (many GB). Must be downloaded again with `ollama pull`. To remove a single model: `ollama rm <model>`."
 
 [[rule]]
 id = "lmstudio-models"
-name = "LM Studio modelleri"
-category = "Yapay Zeka"
+name = "LM Studio models"
+category = "AI Tools"
 kind = "global"
 safety = "caution"
 paths.windows = ["{home}/.lmstudio/models"]
 paths.unix = ["{home}/.lmstudio/models"]
 requires_closed = ["LM Studio.exe", "LM Studio"]
-description = "İndirilmiş yerel modeller. Silinirse LM Studio'dan yeniden indirilmeleri gerekir."
+description = "Downloaded local models. Must be downloaded again from LM Studio."
 
 [[rule]]
 id = "huggingface-hub"
 name = "Hugging Face model cache"
-category = "Yapay Zeka"
+category = "AI Tools"
 kind = "global"
 safety = "caution"
 verified = true
 paths.windows = ["{home}/.cache/huggingface/hub"]
 paths.unix = ["{cache}/huggingface/hub"]
-description = "transformers / diffusers ile indirilen modeller ve veri setleri. Silinirse ilk kullanımda yeniden indirilir."
+description = "Models and datasets downloaded by transformers / diffusers. Downloaded again on first use."
 
 [[rule]]
 id = "torch-hub"
 name = "PyTorch hub cache"
-category = "Yapay Zeka"
+category = "AI Tools"
 kind = "global"
 safety = "caution"
 paths.windows = ["{home}/.cache/torch"]
 paths.unix = ["{cache}/torch"]
-description = "torch.hub ile indirilen modeller ve ağırlıklar. Silinirse ilk kullanımda yeniden indirilir."
+description = "Models and weights downloaded with torch.hub. Downloaded again on first use."
