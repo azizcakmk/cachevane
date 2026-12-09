@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Everything the Cachevane window may do: its own commands, events and the folder picker. No network, shell or file system plugins.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open"]
+}

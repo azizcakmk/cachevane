@@ -2,4 +2,10 @@
 # They all share the same target/ folder and Cargo.lock.
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/cli"]
+members = ["crates/core", "crates/cli", "app/src-tauri"]
+
+# Smaller and faster release binaries.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

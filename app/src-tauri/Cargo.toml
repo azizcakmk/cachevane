@@ -1,0 +1,15 @@
+[package]
+name = "cachevane-app"
+version = "0.1.0"
+edition = "2024"
+description = "Cachevane desktop app"
+license = "MIT OR Apache-2.0"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cachevane-core = { path = "../../crates/core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
