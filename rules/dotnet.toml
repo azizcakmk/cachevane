@@ -1,4 +1,4 @@
-# .NET ekosistemi.
+# .NET ecosystem.
 
 [[rule]]
 id = "dotnet-bin"
@@ -8,7 +8,7 @@ kind = "project"
 safety = "safe"
 dir_name = "bin"
 marker = ["*.csproj", "*.fsproj", "*.vbproj"]
-description = "Derleme çıktısı. `dotnet build` ile yeniden oluşur."
+description = "Build output. Rebuilt by `dotnet build`."
 
 [[rule]]
 id = "dotnet-obj"
@@ -18,11 +18,11 @@ kind = "project"
 safety = "safe"
 dir_name = "obj"
 marker = ["*.csproj", "*.fsproj", "*.vbproj"]
-description = "Ara derleme dosyaları ve restore bilgisi. `dotnet build` ile yeniden oluşur."
+description = "Intermediate build files and restore data. Rebuilt by `dotnet build`."
 
 [[rule]]
 id = "nuget-packages"
-name = "NuGet paketleri"
+name = "NuGet packages"
 category = ".NET"
 kind = "global"
 safety = "safe"
@@ -30,7 +30,7 @@ verified = true
 paths.windows = ["{home}/.nuget/packages"]
 paths.unix = ["{home}/.nuget/packages"]
 clean_command = "dotnet nuget locals global-packages --clear"
-description = "NuGet global paket klasörü. Projeler restore edilirken yeniden indirilir."
+description = "NuGet global packages folder. Downloaded again when projects are restored."
 
 [[rule]]
 id = "nuget-http-cache"
@@ -42,4 +42,4 @@ verified = true
 paths.windows = ["{localappdata}/NuGet/v3-cache"]
 paths.unix = ["{home}/.local/share/NuGet/v3-cache"]
 clean_command = "dotnet nuget locals http-cache --clear"
-description = "NuGet'in indirme önbelleği."
+description = "NuGet download cache."
