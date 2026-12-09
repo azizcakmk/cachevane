@@ -3,7 +3,37 @@
 //! USB / removable disks, network drives, CD drives and RAM disks are left out:
 //! they are slow, may disappear mid-scan, and are not where projects usually live.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// Size and free space of one or more disks, in bytes.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Space {
+    pub total: u64,
+    pub free: u64,
+}
+
+/// Total and free space of the disks that hold `paths` (each disk counted once).
+/// `None` if no disk could be found.
+pub fn space_of(paths: &[PathBuf]) -> Option<Space> {
+    let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;
+    let mut used_mounts: Vec<&Path> = Vec::new();
+    let mut space = Space::default();
+    for path in paths {
+        // The disk whose mount point is the longest prefix of the path.
+        let disk = disks
+            .iter()
+            .filter(|d| path.starts_with(d.mount_point()))
+            .max_by_key(|d| d.mount_point().as_os_str().len());
+        if let Some(disk) = disk
+            && !used_mounts.contains(&disk.mount_point())
+        {
+            used_mounts.push(disk.mount_point());
+            space.total += disk.total_space();
+            space.free += disk.available_space();
+        }
+    }
+    (space.total > 0).then_some(space)
+}
 
 /// Roots of all fixed local disks: `C:\`, `D:\` … on Windows, `/` elsewhere.
 #[cfg(windows)]
@@ -54,5 +84,14 @@ mod tests {
         let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
         let expected = PathBuf::from(format!("{system}\\"));
         assert!(local_disk_roots().contains(&expected));
+    }
+
+    #[test]
+    fn space_counts_each_disk_once() {
+        let home = dirs::home_dir().unwrap();
+        let one = space_of(std::slice::from_ref(&home)).expect("home is on a disk");
+        assert!(one.total > 0 && one.free <= one.total);
+        let twice = space_of(&[home.clone(), home.join("Documents")]).unwrap();
+        assert_eq!(one.total, twice.total);
     }
 }
