@@ -2,7 +2,7 @@
 //!
 //! An online-only file looks normal but its data lives in the cloud. Reading it,
 //! or listing an online-only folder, makes Windows DOWNLOAD it. That would break
-//! DevSweep's offline promise and fill the disk, so such files and folders are
+//! Cachevane's offline promise and fill the disk, so such files and folders are
 //! skipped. Reading their metadata (attributes) is safe and does not download.
 
 use std::fs::Metadata;

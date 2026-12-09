@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: If DevSweep deleted or suggested something it should not have, please say so first. Those reports are top priority.
+      value: If Cachevane deleted or suggested something it should not have, please say so first. Those reports are top priority.
   - type: textarea
     id: what
     attributes:
@@ -20,7 +20,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: DevSweep version and OS
-      placeholder: devsweep 0.1.0, Windows 11
+      label: Cachevane version and OS
+      placeholder: cachevane 0.1.0, Windows 11
     validations:
       required: true

@@ -1,25 +1,25 @@
-//! DevSweep command line tool. It only reads arguments, calls the core
-//! library and prints results; all the logic lives in `devsweep-core`.
+//! Cachevane command line tool. It only reads arguments, calls the core
+//! library and prints results; all the logic lives in `cachevane-core`.
 
 mod output;
 
 use anyhow::{Result, bail};
+use cachevane_core::clean::{CleanOptions, Cleaner};
+use cachevane_core::filter::{self, Filter};
+use cachevane_core::process::RunningProcesses;
+use cachevane_core::rules::Safety;
+use cachevane_core::vars::Vars;
+use cachevane_core::{Item, ScanResult, drives, loader, log, scan_global, scan_projects};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use devsweep_core::clean::{CleanOptions, Cleaner};
-use devsweep_core::filter::{self, Filter};
-use devsweep_core::process::RunningProcesses;
-use devsweep_core::rules::Safety;
-use devsweep_core::vars::Vars;
-use devsweep_core::{Item, ScanResult, drives, loader, log, scan_global, scan_projects};
 use std::io::Write;
 use std::path::PathBuf;
 
 // `#[derive(Parser)]` → clap generates the argument parsing code from these structs.
-// `///` comments become the help text of `devsweep --help`.
+// `///` comments become the help text of `cachevane --help`.
 
 /// Finds and cleans developer caches and dependency folders. Works fully offline.
 #[derive(Parser)]
-#[command(name = "devsweep", version)]
+#[command(name = "cachevane", version)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -61,12 +61,12 @@ struct ScanArgs {
     #[arg(long, value_enum)]
     level: Option<Level>,
 
-    /// Only these rules (repeatable), see `devsweep rules`
+    /// Only these rules (repeatable), see `cachevane rules`
     #[arg(long = "rule", value_name = "ID")]
     rules: Vec<String>,
 }
 
-/// Options of `devsweep clean`.
+/// Options of `cachevane clean`.
 #[derive(Args)]
 struct CleanArgs {
     #[command(flatten)]
@@ -132,7 +132,7 @@ fn main() -> Result<()> {
 /// `default_level` is used when `--level` is not given.
 fn collect(args: &ScanArgs, default_level: Safety) -> Result<ScanResult> {
     if args.paths.is_empty() && !args.global && !args.all {
-        bail!("nothing to scan: give a folder, --global or --all (see `devsweep scan --help`)");
+        bail!("nothing to scan: give a folder, --global or --all (see `cachevane scan --help`)");
     }
     for path in &args.paths {
         if !path.is_dir() {
@@ -176,7 +176,7 @@ fn collect(args: &ScanArgs, default_level: Safety) -> Result<ScanResult> {
     Ok(result)
 }
 
-/// `devsweep clean`: scan, preview, confirm, clean, log.
+/// `cachevane clean`: scan, preview, confirm, clean, log.
 fn run_clean(args: &CleanArgs) -> Result<()> {
     let result = collect(&args.scan, Safety::Safe)?;
     let items: Vec<Item> = result
@@ -262,7 +262,7 @@ These may contain your own data. They will be moved to the trash:"
         "
 Clean {} items ({})? [y/N] ",
         items.len(),
-        devsweep_core::format_size(total)
+        cachevane_core::format_size(total)
     );
     let answer = ask(&question)?.to_lowercase();
     Ok(answer == "y" || answer == "yes")

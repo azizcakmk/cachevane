@@ -1,4 +1,4 @@
-//! DevSweep core: rule loading, scanning, size calculation and cleaning.
+//! Cachevane core: rule loading, scanning, size calculation and cleaning.
 //! The CLI and the desktop app are thin layers on top of this library.
 
 // `mod` includes another file of this folder in the crate.
@@ -17,6 +17,6 @@ mod size;
 pub mod vars;
 pub mod wildcard;
 
-// `pub use` re-exports items so callers can write `devsweep_core::scan_projects`.
+// `pub use` re-exports items so callers can write `cachevane_core::scan_projects`.
 pub use scan::{Entry, Item, ScanResult, scan_global, scan_projects};
 pub use size::{dir_size, format_size};

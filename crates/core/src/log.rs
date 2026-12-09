@@ -7,10 +7,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-/// Where the log lives: `%LOCALAPPDATA%\devsweep\clean.log`,
-/// `~/Library/Application Support/devsweep/clean.log`, `~/.local/share/devsweep/clean.log`.
+/// Where the log lives: `%LOCALAPPDATA%\cachevane\clean.log`,
+/// `~/Library/Application Support/cachevane/clean.log`, `~/.local/share/cachevane/clean.log`.
 pub fn log_path() -> Option<PathBuf> {
-    dirs::data_local_dir().map(|dir| dir.join("devsweep").join("clean.log"))
+    dirs::data_local_dir().map(|dir| dir.join("cachevane").join("clean.log"))
 }
 
 /// Appends one line per outcome to the default log file.

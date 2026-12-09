@@ -1,6 +1,6 @@
 //! The last line of defence: every path is checked here right before it is deleted.
 //!
-//! Even if a rule or the scanner has a bug, these checks stop DevSweep from
+//! Even if a rule or the scanner has a bug, these checks stop Cachevane from
 //! deleting anything outside the place a rule allows, or any important folder.
 
 use anyhow::{Context, Result, bail};

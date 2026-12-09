@@ -1,17 +1,17 @@
-# DevSweep
+# Cachevane
 
-> Working name. Find and safely clean the caches, dependencies and build folders that developer machines pile up, in one place.
+> Find and safely clean the caches, dependencies and build folders that developer machines pile up, in one place.
 
-Developer machines quietly collect tens of gigabytes: `node_modules` in forgotten projects, `target` and `.next` build folders, npm / pip / Composer / Gradle caches, editor caches, AI model downloads, chat session logs. DevSweep finds them, shows how big they are and how risky deleting them is, and cleans what you choose.
+Developer machines quietly collect tens of gigabytes: `node_modules` in forgotten projects, `target` and `.next` build folders, npm / pip / Composer / Gradle caches, editor caches, AI model downloads, chat session logs. Cachevane finds them, shows how big they are and how risky deleting them is, and cleans what you choose.
 
 - **Developer aware.** Knows Node, PHP / Laravel, Python, .NET, JVM, Rust, Go, Flutter / iOS, editors (VS Code, Cursor, JetBrains), AI tools (Claude, Gemini CLI, Codex CLI, Ollama, LM Studio, Hugging Face) and more.
 - **Rules are data.** Every cache is described in a small TOML file under [`rules/`](rules). Adding support for a new tool needs no Rust. See [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Fully offline.** DevSweep never connects to the network. No telemetry, no update checks.
+- **Fully offline.** Cachevane never connects to the network. No telemetry, no update checks.
 
 ## Example
 
 ```text
-$ devsweep scan --global
+$ cachevane scan --global
       SIZE  SAFETY      AGE  WHAT                               PATH
     2.1 GB  danger        -  Docker Desktop disk image (report only) C:\Users\me\AppData\Local\Docker\wsl
     1.9 GB  caution       -  Hugging Face model cache           C:\Users\me\.cache\huggingface\hub
@@ -27,17 +27,17 @@ Total cleanable: 9.9 GB in 28 items
 ## Usage
 
 ```sh
-devsweep scan ~/projects                 # project folders under a path
-devsweep scan --global                   # global caches (npm, pip, VS Code, AI tools …)
-devsweep scan --all                      # global caches + every fixed local disk
-devsweep scan ~/projects --older-than 90 --min-size 200MB
+cachevane scan ~/projects                 # project folders under a path
+cachevane scan --global                   # global caches (npm, pip, VS Code, AI tools …)
+cachevane scan --all                      # global caches + every fixed local disk
+cachevane scan ~/projects --older-than 90 --min-size 200MB
 
-devsweep clean ~/projects --dry-run      # preview only
-devsweep clean ~/projects                # asks before deleting; safe items only
-devsweep clean --global --level caution  # also include caution items
-devsweep clean --global --rule npm-cache --yes
+cachevane clean ~/projects --dry-run      # preview only
+cachevane clean ~/projects                # asks before deleting; safe items only
+cachevane clean --global --level caution  # also include caution items
+cachevane clean --global --rule npm-cache --yes
 
-devsweep rules                           # every known rule
+cachevane rules                           # every known rule
 ```
 
 ## Safety
@@ -63,17 +63,17 @@ Guarantees, enforced in code and covered by tests:
 - **Report only**: Docker Desktop and WSL disk images are shown with instructions to shrink them, never deleted.
 - **OneDrive online-only files are never read**, since reading would download them.
 - **Recent files are kept**: Temp files from the last 2 days, active session files.
-- **Local log** of every clean: `%LOCALAPPDATA%\devsweep\clean.log` (Windows), `~/.local/share/devsweep/clean.log` (Linux), `~/Library/Application Support/devsweep/clean.log` (macOS).
+- **Local log** of every clean: `%LOCALAPPDATA%\cachevane\clean.log` (Windows), `~/.local/share/cachevane/clean.log` (Linux), `~/Library/Application Support/cachevane/clean.log` (macOS).
 
 ## Install
 
 Pre-built binaries will be published on GitHub Releases. For now, build from source with [Rust](https://rustup.rs):
 
 ```sh
-git clone <repo-url> devsweep
-cd devsweep
+git clone <repo-url> cachevane
+cd cachevane
 cargo build --release
-./target/release/devsweep --help
+./target/release/cachevane --help
 ```
 
 Windows needs the "Desktop development with C++" workload of Visual Studio (Build Tools) for the linker.
@@ -82,7 +82,7 @@ Windows needs the "Desktop development with C++" workload of Visual Studio (Buil
 
 ```text
 crates/core   all logic: rules, scanning, safety checks, cleaning (library)
-crates/cli    the `devsweep` command line tool (thin layer over core)
+crates/cli    the `cachevane` command line tool (thin layer over core)
 rules/        TOML rule files, embedded into the binary at build time
 ```
 

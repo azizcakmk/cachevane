@@ -1,5 +1,5 @@
 [package]
-name = "devsweep"
+name = "cachevane"
 version = "0.1.0"
 edition = "2024"
 description = "Find and safely clean developer caches, dependencies and build folders. Fully offline."
@@ -10,4 +10,4 @@ categories = ["command-line-utilities", "filesystem", "development-tools"]
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
-devsweep-core = { version = "0.1.0", path = "../core" }
+cachevane-core = { version = "0.1.0", path = "../core" }

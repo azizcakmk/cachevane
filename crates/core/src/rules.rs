@@ -120,7 +120,7 @@ pub struct Rule {
     pub requires_closed: Vec<String>,
     /// If set, run this command instead of deleting the folder.
     pub clean_command: Option<String>,
-    /// Only report, DevSweep never deletes it (e.g. Docker / WSL disk images).
+    /// Only report, Cachevane never deletes it (e.g. Docker / WSL disk images).
     /// The description explains how to shrink it.
     #[serde(default)]
     pub report_only: bool,

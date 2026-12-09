@@ -1,6 +1,6 @@
-# Contributing to DevSweep
+# Contributing to Cachevane
 
-Thanks for helping! The easiest and most useful contribution is a **new rule**: support for a cache or build folder DevSweep does not know yet. No Rust needed.
+Thanks for helping! The easiest and most useful contribution is a **new rule**: support for a cache or build folder Cachevane does not know yet. No Rust needed.
 
 ## Adding a rule
 
@@ -8,7 +8,7 @@ Rules live in [`rules/`](rules), one TOML file per ecosystem (`node.toml`, `pyth
 
 ### 1. Pick the kind
 
-- **`project`**: a folder that appears inside many projects (`node_modules`, `target`, `.venv`). DevSweep searches for it under the folders the user scans.
+- **`project`**: a folder that appears inside many projects (`node_modules`, `target`, `.venv`). Cachevane searches for it under the folders the user scans.
 - **`global`**: a cache at a fixed location (npm cache, VS Code cache, Ollama models).
 
 ### 2. Write the rule
@@ -58,17 +58,17 @@ Tools keep settings, logins and memory next to their caches. Point at the specif
 
 ### 5. Mark it verified only if you checked it
 
-`verified = true` means you saw the path on a real machine with that tool installed. Otherwise leave it out; DevSweep marks unverified rules with `*`.
+`verified = true` means you saw the path on a real machine with that tool installed. Otherwise leave it out; Cachevane marks unverified rules with `*`.
 
 ### 6. Test it
 
 ```sh
 cargo test                        # checks every embedded rule file
-cargo run -p devsweep -- rules    # your rule should be listed
-cargo run -p devsweep -- scan --global --rule your-rule-id
+cargo run -p cachevane -- rules    # your rule should be listed
+cargo run -p cachevane -- scan --global --rule your-rule-id
 ```
 
-You can also try a rule without rebuilding: put a `.toml` file in your user rules folder (`%APPDATA%\devsweep\rules`, `~/.config/devsweep/rules`, `~/Library/Application Support/devsweep/rules`). A user rule with the same `id` replaces the built-in one.
+You can also try a rule without rebuilding: put a `.toml` file in your user rules folder (`%APPDATA%\cachevane\rules`, `~/.config/cachevane/rules`, `~/Library/Application Support/cachevane/rules`). A user rule with the same `id` replaces the built-in one.
 
 A new rule *file* also needs one line in the `EMBEDDED` list in [`crates/core/src/loader.rs`](crates/core/src/loader.rs).
 
@@ -106,7 +106,7 @@ cargo fmt
 
 - All logic belongs in `crates/core`; the CLI (and later the desktop app) only call it.
 - Anything that deletes must go through `clean::Cleaner`, which runs `safety::check_deletable` on every path. Deletion logic needs tests (use `tempfile` for fake folder trees).
-- DevSweep never uses the network. Do not add dependencies that do.
+- Cachevane never uses the network. Do not add dependencies that do.
 - Keep code readable for people new to Rust: plain loops and functions over clever tricks, and short comments that say why.
 
 ## Commits

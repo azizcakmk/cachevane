@@ -56,10 +56,10 @@ pub fn embedded_rules() -> Result<Vec<Rule>> {
 }
 
 /// Folder where users can put their own rule files.
-/// Windows: `%APPDATA%\devsweep\rules`, macOS: `~/Library/Application Support/devsweep/rules`,
-/// Linux: `~/.config/devsweep/rules`.
+/// Windows: `%APPDATA%\cachevane\rules`, macOS: `~/Library/Application Support/cachevane/rules`,
+/// Linux: `~/.config/cachevane/rules`.
 pub fn user_rules_dir() -> Option<PathBuf> {
-    dirs::config_dir().map(|dir| dir.join("devsweep").join("rules"))
+    dirs::config_dir().map(|dir| dir.join("cachevane").join("rules"))
 }
 
 /// Built-in rules + user rules.

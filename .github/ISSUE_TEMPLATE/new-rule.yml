@@ -1,5 +1,5 @@
 name: Support a new tool or cache
-description: DevSweep does not know a cache, dependency or build folder yet
+description: Cachevane does not know a cache, dependency or build folder yet
 labels: [rule]
 body:
   - type: input

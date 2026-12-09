@@ -1,8 +1,8 @@
 //! Printing scan results and rules as plain text tables.
 
-use devsweep_core::clean::{Cleaner, Method, Outcome};
-use devsweep_core::rules::{Rule, Safety};
-use devsweep_core::{Item, ScanResult, format_size};
+use cachevane_core::clean::{Cleaner, Method, Outcome};
+use cachevane_core::rules::{Rule, Safety};
+use cachevane_core::{Item, ScanResult, format_size};
 use std::time::SystemTime;
 
 /// Prints problems found in the user's own rule files.
@@ -89,7 +89,7 @@ fn print_totals(items: &[Item]) {
         .sum();
     if report_only > 0 {
         println!(
-            "Report only (shrink by hand, see `devsweep rules`): {}",
+            "Report only (shrink by hand, see `cachevane rules`): {}",
             format_size(report_only)
         );
     }
