@@ -113,6 +113,10 @@ pub struct Rule {
     pub requires_closed: Vec<String>,
     /// Varsa klasör silmek yerine bu komut çalıştırılır.
     pub clean_command: Option<String>,
+    /// Sadece raporla, DevSweep asla silmez (ör. Docker / WSL disk imajları).
+    /// Temizlik yöntemi `description` içinde anlatılır.
+    #[serde(default)]
+    pub report_only: bool,
 
     // --- project kuralları ---
     /// Aranan klasör adı. `/` içerebilir: `storage/framework/cache`.
@@ -166,6 +170,9 @@ impl Rule {
         if self.dir_name.is_some() || !self.marker.is_empty() || !self.contains.is_empty() {
             bail!("dir_name / marker / contains sadece project kurallarında kullanılır");
         }
+        if self.report_only && (self.clean_command.is_some() || self.contents_only) {
+            bail!("report_only kurallarında clean_command / contents_only kullanılamaz");
+        }
         if self.contents_only && !self.files.is_empty() {
             bail!("contents_only ve files birlikte kullanılamaz");
         }
@@ -188,6 +195,7 @@ impl Rule {
             || !self.exclude_dirs.is_empty()
             || self.contents_only
             || self.clean_command.is_some()
+            || self.report_only
         {
             bail!(
                 "paths / files / exclude_dirs / contents_only / clean_command sadece global kurallarda kullanılır"
@@ -290,6 +298,15 @@ description = "x"
             "marker = [\"package.json\"]\nfiles = [\"*.js\"]",
         );
         assert!(parse_rules(&mixed, "test").is_err());
+    }
+
+    #[test]
+    fn report_only_cannot_have_clean_command() {
+        let text = SAMPLE.replace(
+            "clean_command = \"npm cache clean --force\"",
+            "clean_command = \"npm cache clean --force\"\nreport_only = true",
+        );
+        assert!(parse_rules(&text, "test").is_err());
     }
 
     #[test]
