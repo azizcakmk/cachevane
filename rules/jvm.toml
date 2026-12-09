@@ -1,0 +1,52 @@
+# JVM ekosistemi: Maven, Gradle (Android dahil).
+
+[[rule]]
+id = "maven-target"
+name = "target (Maven)"
+category = "JVM"
+kind = "project"
+safety = "safe"
+dir_name = "target"
+marker = ["pom.xml"]
+description = "Maven derleme çıktısı. `mvn package` ile yeniden oluşur."
+
+[[rule]]
+id = "gradle-build"
+name = "build (Gradle)"
+category = "JVM"
+kind = "project"
+safety = "safe"
+dir_name = "build"
+marker = ["build.gradle", "build.gradle.kts"]
+description = "Gradle derleme çıktısı. `gradle build` ile yeniden oluşur."
+
+[[rule]]
+id = "gradle-project-cache"
+name = ".gradle (proje)"
+category = "JVM"
+kind = "project"
+safety = "safe"
+dir_name = ".gradle"
+marker = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
+description = "Projeye özel Gradle önbelleği."
+
+[[rule]]
+id = "gradle-caches"
+name = "Gradle global cache"
+category = "JVM"
+kind = "global"
+safety = "caution"
+verified = true
+paths.windows = ["{home}/.gradle/caches"]
+paths.unix = ["{home}/.gradle/caches"]
+description = "Gradle'ın indirdiği bağımlılıklar ve build önbelleği. Silinirse ilk build'de hepsi yeniden indirilir (uzun sürebilir)."
+
+[[rule]]
+id = "maven-repository"
+name = "Maven yerel depo"
+category = "JVM"
+kind = "global"
+safety = "caution"
+paths.windows = ["{home}/.m2/repository"]
+paths.unix = ["{home}/.m2/repository"]
+description = "Maven'ın indirdiği bağımlılıklar. Silinirse ilk build'de yeniden indirilir. Elle `mvn install` yapılmış yerel paketler de silinir."
