@@ -1,25 +1,25 @@
-# Sistem geneli geçici dosyalar (sadece kullanıcı klasörleri; sistem dosyalarına dokunulmaz).
+# System wide temporary files (user folders only; system files are never touched).
 
 [[rule]]
 id = "user-temp"
-name = "Kullanıcı Temp klasörü"
-category = "Sistem"
+name = "User Temp folder"
+category = "System"
 kind = "global"
 safety = "safe"
 verified = true
 paths.windows = ["{temp}"]
 contents_only = true
 min_age_days = 2
-description = "Programların geçici dosyaları. Son 2 günde değişenlere dokunulmaz (çalışan programlar kullanıyor olabilir). Kullanımdaki dosyalar silinemezse atlanır."
+description = "Temporary files of programs. Anything changed in the last 2 days is left alone (running programs may use it). Files in use are skipped."
 
 [[rule]]
 id = "crash-dumps"
-name = "Çökme dökümleri"
-category = "Sistem"
+name = "Crash dumps"
+category = "System"
 kind = "global"
 safety = "safe"
 verified = true
 paths.windows = ["{localappdata}/CrashDumps"]
 paths.macos = ["{home}/Library/Logs/DiagnosticReports"]
 contents_only = true
-description = "Uygulamalar çöktüğünde oluşan döküm dosyaları. Sadece hata ayıklamak için gerekir."
+description = "Dump files written when an app crashes. Only needed for debugging."
