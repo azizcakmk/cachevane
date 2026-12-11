@@ -1,24 +1,40 @@
-# Builds Cachevane for Windows, macOS and Linux and puts the files in a
-# draft GitHub release. Start it by pushing a version tag:
+# Builds Cachevane for Windows, macOS and Linux and attaches the files to
+# an existing GitHub release.
 #
-#   git tag v0.3.0 && git push origin v0.3.0
+# Normally started by release-please.yml right after it creates a release.
+# It can also be started by hand from the Actions tab for an existing tag
+# (e.g. to rebuild after a failed run).
 #
-# The draft is reviewed and published by hand. Cachevane never checks for
-# updates itself; people download new versions from the Releases page.
+# Cachevane never checks for updates itself; people download new versions
+# from the Releases page.
 #
-# Pull requests that change this file run the builds too (without making a
-# release), so the workflow can be tested before it is merged.
+# Pull requests that change this file run the builds too (without touching
+# any release), so the workflow can be tested before it is merged.
 
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to build, e.g. v0.3.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build, e.g. v0.3.0
+        required: true
+        type: string
   pull_request:
     paths: [".github/workflows/release.yml"]
 
 permissions:
-  contents: write # needed to create the release
+  contents: write # needed to upload the files to the release
+
+env:
+  # Empty on pull requests: build only, no release.
+  TAG: ${{ inputs.tag }}
 
 jobs:
   build:
@@ -38,14 +54,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The tagged commit; on pull requests the PR itself.
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/')
+        if: env.TAG != ''
         shell: bash
         run: |
           app_version=$(node -p "require('./app/src-tauri/tauri.conf.json').version")
-          if [ "${GITHUB_REF_NAME}" != "v${app_version}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match app version ${app_version}"
+          if [ "${TAG}" != "v${app_version}" ]; then
+            echo "Tag ${TAG} does not match app version ${app_version}"
             exit 1
           fi
 
@@ -112,10 +131,10 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  release:
-    name: Draft release
+  upload:
+    name: Upload to release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -125,12 +144,8 @@ jobs:
       - name: Checksums
         working-directory: files
         run: sha256sum * > SHA256SUMS.txt
-      - name: Create draft release
+      - name: Upload files
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" files/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --draft \
-            --title "Cachevane ${GITHUB_REF_NAME#v}" \
-            --generate-notes
+        # --clobber: replace files of an earlier run with the same names.
+        run: gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
