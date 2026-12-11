@@ -8,7 +8,8 @@
     generation: number;
     items: Item[];
     onClose: () => void;
-    onCleaned: (ids: number[]) => void;
+    /** `diskGained`: bytes the disks really gained (measured, not estimated). */
+    onCleaned: (ids: number[], diskGained: number) => void;
   }
   let { generation, items, onClose, onCleaned }: Props = $props();
 
@@ -42,6 +43,10 @@
   const canClean = $derived(
     !busy && ready.length > 0 && (dangerItems.length === 0 || typed.trim() === CONFIRM_WORD),
   );
+
+  function percent(part: number, whole: number): number {
+    return whole > 0 ? (part / whole) * 100 : 0;
+  }
 
   function sizeOf(list: PreviewRow[]): number {
     return list.reduce((sum, r) => sum + (byId.get(r.id)?.size ?? 0), 0);
@@ -81,7 +86,11 @@
         dangerItems.length > 0 && typed.trim() === CONFIRM_WORD,
       );
       const done = report.outcomes.filter((o) => !o.skipped && o.errors.length === 0);
-      onCleaned(done.map((o) => o.id));
+      const diskGained = report.disks.reduce(
+        (sum, d) => sum + Math.max(0, d.freeAfter - d.freeBefore),
+        0,
+      );
+      onCleaned(done.map((o) => o.id), diskGained);
     } catch (e) {
       problem = errorText(e);
     } finally {
@@ -97,6 +106,32 @@
         Freed {formatSize(report.freed)}
         <span class="muted small">in {formatDuration(report.elapsedMs)}</span>
       </h2>
+      {#if report.disks.length > 0}
+        <div class="disk-changes">
+          {#each report.disks as disk (disk.name)}
+            {@const gained = Math.max(0, disk.freeAfter - disk.freeBefore)}
+            <div>
+              <div class="disk-change-head">
+                <strong>{disk.name}</strong>
+                <span class="muted">
+                  {formatSize(disk.freeBefore)} → {formatSize(disk.freeAfter)} free
+                </span>
+                <strong class="gain">+{formatSize(gained)}</strong>
+              </div>
+              <div class="disk-bar compare" title="Before: {formatSize(disk.freeBefore)} free">
+                <div class="used" style="width: {percent(disk.total - disk.freeAfter, disk.total)}%"></div>
+                {#if gained > 0}
+                  <div class="freed" style="width: {percent(gained, disk.total)}%"></div>
+                {/if}
+              </div>
+            </div>
+          {/each}
+          <div class="disk-key muted small">
+            <span><i class="used"></i>Used now</span>
+            <span><i class="freed"></i>Freed by this clean</span>
+          </div>
+        </div>
+      {/if}
       <div class="list">
         {#each report.outcomes as outcome (outcome.id)}
           <div class="line">

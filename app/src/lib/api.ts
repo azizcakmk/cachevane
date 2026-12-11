@@ -79,6 +79,14 @@ export interface CleanReport {
   freed: number;
   elapsedMs: number;
   logPath: string | null;
+  disks: DiskChange[];
+}
+
+export interface DiskChange {
+  name: string;
+  total: number;
+  freeBefore: number;
+  freeAfter: number;
 }
 
 export interface CleanProgress {

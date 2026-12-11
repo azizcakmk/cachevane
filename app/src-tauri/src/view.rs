@@ -5,7 +5,7 @@
 
 use cachevane_core::Item;
 use cachevane_core::clean::{Method, Outcome};
-use cachevane_core::drives::Space;
+use cachevane_core::drives::{DiskChange, Space};
 use cachevane_core::log::Totals;
 use cachevane_core::rules::Kind;
 use serde::Serialize;
@@ -178,6 +178,30 @@ pub struct CleanReport {
     pub freed: u64,
     pub elapsed_ms: u64,
     pub log_path: Option<String>,
+    /// Free space of each affected disk before and after cleaning.
+    pub disks: Vec<DiskChangeView>,
+}
+
+/// One disk's free space before and after cleaning.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskChangeView {
+    /// Where the disk is mounted: `C:\`, `/`.
+    pub name: String,
+    pub total: u64,
+    pub free_before: u64,
+    pub free_after: u64,
+}
+
+impl From<DiskChange> for DiskChangeView {
+    fn from(change: DiskChange) -> Self {
+        DiskChangeView {
+            name: change.mount.display().to_string(),
+            total: change.total,
+            free_before: change.free_before,
+            free_after: change.free_after,
+        }
+    }
 }
 
 /// Progress message sent while cleaning (event "clean-progress").

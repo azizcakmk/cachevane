@@ -112,9 +112,11 @@
     view = "review";
   }
 
-  function onCleaned(cleanedIds: number[]) {
+  function onCleaned(cleanedIds: number[], diskGained: number) {
     const gone = new Set(cleanedIds);
     items = items.filter((i) => !gone.has(i.id));
+    // Keep the overview's disk bar current without scanning again.
+    if (disk) disk = { ...disk, free: Math.min(disk.total, disk.free + diskGained) };
     refreshHistory();
   }
 </script>
