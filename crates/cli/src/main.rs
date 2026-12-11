@@ -224,6 +224,9 @@ Nothing can be cleaned right now: close the apps listed above first."
     }
 
     println!();
+    // Free space before cleaning, to show what the disks really gained.
+    let paths: Vec<PathBuf> = ready.iter().map(|item| item.path.clone()).collect();
+    let disks_before = drives::disks_of(&paths);
     let started = Instant::now();
     let mut outcomes = Vec::new();
     let mut log_path = None;
@@ -243,6 +246,7 @@ Nothing can be cleaned right now: close the apps listed above first."
         outcomes.push(outcome);
     }
     output::print_clean_summary(&outcomes, started.elapsed());
+    output::print_disk_changes(&drives::compare(&disks_before, &drives::disks_of(&paths)));
     if let Some(path) = log_path {
         println!("Log: {}", path.display());
     }
