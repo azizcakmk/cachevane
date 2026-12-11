@@ -1,47 +1,50 @@
 use crate::cloud;
-use jwalk::WalkDir;
-use std::path::Path;
+use rayon::prelude::*;
+use std::path::{Path, PathBuf};
 
 /// Total size in bytes of all files inside a folder.
 ///
-/// - Symlinks and junctions are not followed (jwalk's default), so files
-///   that live somewhere else are never counted.
+/// - Symlinks and junctions are not followed, so files that live somewhere
+///   else are never counted.
 /// - Online-only cloud files/folders (OneDrive) are skipped: they take no
 ///   local space, and reading them would download them.
-/// - Unreadable files (permission errors etc.) are skipped silently.
+/// - Unreadable files and folders (permission errors etc.) are skipped silently.
+///
+/// Speed: on Windows, listing a folder already returns the size and
+/// attributes of every file in it, and `DirEntry::metadata()` reuses that.
+/// Asking with the file's path instead opens every single file, which is
+/// many times slower in a big node_modules. Subfolders are summed in
+/// parallel on rayon's thread pool.
 pub fn dir_size(path: &Path) -> u64 {
+    let Ok(children) = std::fs::read_dir(path) else {
+        return 0;
+    };
+
     let mut total: u64 = 0;
-
-    // skip_hidden(false): jwalk skips names starting with "." by default,
-    // but we want to count everything.
-    // process_read_dir: called for every folder jwalk reads; setting
-    // `read_children = None` tells it not to enter that subfolder.
-    let walker = WalkDir::new(path).skip_hidden(false).process_read_dir(
-        |_depth, parent, _state, children| {
-            for entry in children.iter_mut().flatten() {
-                if entry.file_type.is_dir()
-                    && cloud::is_placeholder_path(&parent.join(&entry.file_name))
-                {
-                    entry.read_children = None;
-                }
-            }
-        },
-    );
-
-    for entry in walker {
-        // `let Ok(x) = ... else { continue }` → on error, skip this entry.
-        let Ok(entry) = entry else { continue };
-
-        // "is a file AND its size could be read AND it is stored locally" → add it.
-        if entry.file_type().is_file()
-            && let Ok(meta) = entry.metadata()
-            && !cloud::is_placeholder(&meta)
-        {
+    let mut subfolders: Vec<PathBuf> = Vec::new();
+    for child in children.flatten() {
+        // Does not follow links: a symlink / junction reports itself.
+        let Ok(meta) = child.metadata() else { continue };
+        if cloud::is_placeholder(&meta) {
+            continue;
+        }
+        let file_type = meta.file_type();
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
+            subfolders.push(child.path());
+        } else if file_type.is_file() {
             total += meta.len();
         }
     }
 
+    // par_iter: like iter(), but rayon spreads the work over all CPU cores.
     total
+        + subfolders
+            .par_iter()
+            .map(|folder| dir_size(folder))
+            .sum::<u64>()
 }
 
 /// Human readable size: 1536 → "1.5 KB", 1288490188 → "1.2 GB".
@@ -86,6 +89,43 @@ mod tests {
         fs::write(dir.path().join("sub/.hidden"), vec![0u8; 25]).unwrap();
 
         assert_eq!(dir_size(dir.path()), 175);
+    }
+
+    /// Makes `link` point to folder `target` (a junction on Windows).
+    fn link_folder(target: &std::path::Path, link: &std::path::Path) {
+        #[cfg(windows)]
+        {
+            let status = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .output()
+                .unwrap()
+                .status;
+            assert!(status.success());
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+    }
+
+    #[test]
+    fn does_not_follow_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().join("store");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("big.bin"), vec![0u8; 1000]).unwrap();
+        let root = dir.path().join("node_modules");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("own.js"), vec![0u8; 10]).unwrap();
+        link_folder(&outside, &root.join("linked"));
+
+        assert_eq!(dir_size(&root), 10);
+    }
+
+    #[test]
+    fn missing_folder_is_zero() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(dir_size(&dir.path().join("nope")), 0);
     }
 
     #[cfg(windows)]

@@ -7,6 +7,7 @@ use crate::size::dir_size;
 use crate::vars::Vars;
 use crate::wildcard;
 use jwalk::WalkDir;
+use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -135,16 +136,26 @@ const SKIP_IN_HOME: [&str; 13] = [
     "anaconda3",
 ];
 
+/// Is `name` in `list`? Windows ignores upper/lower case in file names
+/// (`$Recycle.Bin` is `$RECYCLE.BIN` on some disks), so we do too there.
+fn in_list(list: &[&str], name: &str) -> bool {
+    if cfg!(windows) {
+        list.iter().any(|item| item.eq_ignore_ascii_case(name))
+    } else {
+        list.contains(&name)
+    }
+}
+
 /// Should we stay out of folder `name` inside `parent`?
 fn should_skip(parent: &Path, name: &str, home: Option<&Path>) -> bool {
-    if SKIP_ANYWHERE.contains(&name) {
+    if in_list(&SKIP_ANYWHERE, name) {
         return true;
     }
     let parent_is_disk_root = parent.parent().is_none();
-    if parent_is_disk_root && SKIP_AT_DISK_ROOT.contains(&name) {
+    if parent_is_disk_root && in_list(&SKIP_AT_DISK_ROOT, name) {
         return true;
     }
-    if home == Some(parent) && SKIP_IN_HOME.contains(&name) {
+    if home == Some(parent) && in_list(&SKIP_IN_HOME, name) {
         return true;
     }
     // Editor extensions: ~/.vscode/extensions, ~/.cursor/extensions etc.
@@ -172,49 +183,14 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
         .cloned()
         .collect();
 
-    // process_read_dir runs on other threads and must own its data,
-    // so the rules and the home folder are moved into it (`move`).
-    let walk_rules = project_rules.clone();
     let home = dirs::home_dir();
-    let walker = WalkDir::new(root).skip_hidden(false).process_read_dir(
-        move |_depth, parent, _state, children| {
-            for entry in children.iter_mut().flatten() {
-                if !entry.file_type.is_dir() {
-                    continue;
-                }
-                let name = entry.file_name.to_string_lossy();
-                if should_skip(parent, &name, home.as_deref())
-                    || cloud::is_placeholder_path(&parent.join(&entry.file_name))
-                    || find_rule(&walk_rules, parent, &name).is_some()
-                {
-                    entry.read_children = None;
-                }
-            }
-        },
-    );
+    let found = walk_projects(root, &project_rules, home.as_deref());
 
-    let mut candidates: Vec<(usize, PathBuf)> = Vec::new();
-    let mut errors = 0;
-    for entry in walker {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(_) => {
-                errors += 1;
-                continue;
-            }
-        };
-        // depth 0 = the scan root; the root itself is never a candidate.
-        if entry.depth() == 0 || !entry.file_type().is_dir() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy();
-        if let Some(index) = find_rule(&project_rules, entry.parent_path(), &name) {
-            candidates.push((index, entry.path()));
-        }
-    }
-
-    let items: Vec<Item> = candidates
-        .into_iter()
+    // Sizes of the matches are measured in parallel too.
+    // (into_par_iter keeps the original order when collecting.)
+    let items: Vec<Item> = found
+        .candidates
+        .into_par_iter()
         .map(|(index, path)| project_item(project_rules[index].clone(), path, root))
         .filter(|item| item.size > 0)
         // Never suggest the folder Cachevane itself runs from.
@@ -224,11 +200,70 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
 
     let mut result = ScanResult {
         items,
-        errors,
+        errors: found.errors,
         tracked_skipped,
     };
     result.sort();
     result
+}
+
+/// What walking a folder tree found.
+#[derive(Default)]
+struct Walked {
+    /// (index of the matching rule, folder path)
+    candidates: Vec<(usize, PathBuf)>,
+    /// Folders that could not be read.
+    errors: usize,
+}
+
+impl Walked {
+    /// Puts two results together (used to combine the subfolders' results).
+    fn join(mut self, other: Walked) -> Walked {
+        self.candidates.extend(other.candidates);
+        self.errors += other.errors;
+        self
+    }
+}
+
+/// Walks `dir` and its subfolders looking for folders that match a project rule.
+///
+/// Speed: the folder listing already tells, for each child, whether it is a
+/// folder, a link or an online-only cloud placeholder (`DirEntry::metadata()`
+/// reuses it on Windows), so no folder has to be opened just to ask.
+/// Subfolders are walked in parallel on rayon's thread pool.
+fn walk_projects(dir: &Path, rules: &[Rule], home: Option<&Path>) -> Walked {
+    let Ok(children) = std::fs::read_dir(dir) else {
+        return Walked {
+            candidates: Vec::new(),
+            errors: 1,
+        };
+    };
+
+    let mut walked = Walked::default();
+    let mut subfolders: Vec<PathBuf> = Vec::new();
+    for child in children.flatten() {
+        let Ok(meta) = child.metadata() else { continue };
+        // is_dir() is false for symlinks / junctions: they are never followed.
+        if !meta.is_dir() || cloud::is_placeholder(&meta) {
+            continue;
+        }
+        let name = child.file_name();
+        let name = name.to_string_lossy();
+        if should_skip(dir, &name, home) {
+            continue;
+        }
+        match find_rule(rules, dir, &name) {
+            // A match is not entered: nested node_modules are not counted twice.
+            Some(index) => walked.candidates.push((index, child.path())),
+            None => subfolders.push(child.path()),
+        }
+    }
+
+    subfolders
+        .par_iter()
+        .map(|folder| walk_projects(folder, rules, home))
+        .reduce(Walked::default, Walked::join)
+        .join(walked)
 }
 
 /// Leaves out anything git tracks: whole items, or single entries of partial
@@ -367,20 +402,29 @@ fn newest_file_in(dir: &Path) -> Option<SystemTime> {
 /// Looks at the fixed locations of global rules (npm cache, VS Code cache …).
 /// Missing folders are skipped. A rule with several paths can give several items.
 pub fn scan_global(rules: &[Rule], vars: &Vars) -> ScanResult {
-    let mut result = ScanResult::default();
+    // First the quick part: which rule folders exist on this machine.
+    let mut found: Vec<(&Rule, PathBuf)> = Vec::new();
     for rule in rules.iter().filter(|r| r.kind == Kind::Global) {
         for template in rule.paths.current() {
             for path in vars.resolve(template) {
-                if !is_real_dir(&path) {
-                    continue;
-                }
-                let item = global_item(rule.clone(), path);
-                if item.size > 0 && !crate::safety::contains_this_program(&item.path) {
-                    result.items.push(item);
+                if is_real_dir(&path) {
+                    found.push((rule, path));
                 }
             }
         }
     }
+
+    // Then the slow part, measuring them, in parallel.
+    let items: Vec<Item> = found
+        .into_par_iter()
+        .map(|(rule, path)| global_item(rule.clone(), path))
+        .filter(|item| item.size > 0 && !crate::safety::contains_this_program(&item.path))
+        .collect();
+
+    let mut result = ScanResult {
+        items,
+        ..Default::default()
+    };
     result.sort();
     result
 }
@@ -636,6 +680,16 @@ description = "x"
 
         assert_eq!(result.items.len(), 1);
         assert_eq!(result.items[0].path, real);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn skip_list_ignores_case_on_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        node_project(dir.path(), "$RECYCLE.BIN/S-1-5-21/old", 10);
+        node_project(dir.path(), "appdata/Local/SomeApp", 10);
+
+        assert!(scan_projects(dir.path(), &rules()).items.is_empty());
     }
 
     #[test]

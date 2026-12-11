@@ -4,6 +4,7 @@
 //! Uses the `git` command if it is installed. Without git, or outside a
 //! repository, nothing is reported as tracked.
 
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -21,23 +22,35 @@ pub fn tracked_paths(paths: &[PathBuf]) -> HashSet<PathBuf> {
         }
     }
 
-    let mut tracked = HashSet::new();
-    for (repo, repo_paths) in by_repo {
+    // One job per git call. Starting git takes a while (especially on
+    // Windows), so the calls run in parallel.
+    let mut jobs: Vec<(&PathBuf, &[&PathBuf])> = Vec::new();
+    for (repo, repo_paths) in &by_repo {
         for chunk in repo_paths.chunks(PATHS_PER_CALL) {
-            let relative: Vec<String> = chunk
-                .iter()
-                .filter_map(|p| relative_git_path(&repo, p))
-                .collect();
-            let files = git_ls_files(&repo, &relative);
-            for path in chunk {
-                let Some(rel) = relative_git_path(&repo, path) else {
-                    continue;
-                };
-                let prefix = format!("{rel}/");
-                if files.iter().any(|f| *f == rel || f.starts_with(&prefix)) {
-                    tracked.insert((*path).clone());
-                }
-            }
+            jobs.push((repo, chunk));
+        }
+    }
+    jobs.into_par_iter()
+        .flat_map_iter(|(repo, chunk)| tracked_in_chunk(repo, chunk))
+        .collect()
+}
+
+/// The paths of `chunk` (all inside `repo`) that git tracks, with one git call.
+fn tracked_in_chunk(repo: &Path, chunk: &[&PathBuf]) -> Vec<PathBuf> {
+    let relative: Vec<String> = chunk
+        .iter()
+        .filter_map(|p| relative_git_path(repo, p))
+        .collect();
+    let files = git_ls_files(repo, &relative);
+
+    let mut tracked = Vec::new();
+    for path in chunk {
+        let Some(rel) = relative_git_path(repo, path) else {
+            continue;
+        };
+        let prefix = format!("{rel}/");
+        if files.iter().any(|f| *f == rel || f.starts_with(&prefix)) {
+            tracked.push((*path).clone());
         }
     }
     tracked
