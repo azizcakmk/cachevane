@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "cachevane"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "cachevane-core",
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "cachevane-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cachevane-core",
  "serde",
@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "cachevane-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "dirs",
