@@ -402,20 +402,29 @@ fn newest_file_in(dir: &Path) -> Option<SystemTime> {
 /// Looks at the fixed locations of global rules (npm cache, VS Code cache …).
 /// Missing folders are skipped. A rule with several paths can give several items.
 pub fn scan_global(rules: &[Rule], vars: &Vars) -> ScanResult {
-    let mut result = ScanResult::default();
+    // First the quick part: which rule folders exist on this machine.
+    let mut found: Vec<(&Rule, PathBuf)> = Vec::new();
     for rule in rules.iter().filter(|r| r.kind == Kind::Global) {
         for template in rule.paths.current() {
             for path in vars.resolve(template) {
-                if !is_real_dir(&path) {
-                    continue;
-                }
-                let item = global_item(rule.clone(), path);
-                if item.size > 0 && !crate::safety::contains_this_program(&item.path) {
-                    result.items.push(item);
+                if is_real_dir(&path) {
+                    found.push((rule, path));
                 }
             }
         }
     }
+
+    // Then the slow part, measuring them, in parallel.
+    let items: Vec<Item> = found
+        .into_par_iter()
+        .map(|(rule, path)| global_item(rule.clone(), path))
+        .filter(|item| item.size > 0 && !crate::safety::contains_this_program(&item.path))
+        .collect();
+
+    let mut result = ScanResult {
+        items,
+        ..Default::default()
+    };
     result.sort();
     result
 }
