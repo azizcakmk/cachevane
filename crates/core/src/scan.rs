@@ -7,6 +7,7 @@ use crate::size::dir_size;
 use crate::vars::Vars;
 use crate::wildcard;
 use jwalk::WalkDir;
+use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -172,49 +173,14 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
         .cloned()
         .collect();
 
-    // process_read_dir runs on other threads and must own its data,
-    // so the rules and the home folder are moved into it (`move`).
-    let walk_rules = project_rules.clone();
     let home = dirs::home_dir();
-    let walker = WalkDir::new(root).skip_hidden(false).process_read_dir(
-        move |_depth, parent, _state, children| {
-            for entry in children.iter_mut().flatten() {
-                if !entry.file_type.is_dir() {
-                    continue;
-                }
-                let name = entry.file_name.to_string_lossy();
-                if should_skip(parent, &name, home.as_deref())
-                    || cloud::is_placeholder_path(&parent.join(&entry.file_name))
-                    || find_rule(&walk_rules, parent, &name).is_some()
-                {
-                    entry.read_children = None;
-                }
-            }
-        },
-    );
+    let found = walk_projects(root, &project_rules, home.as_deref());
 
-    let mut candidates: Vec<(usize, PathBuf)> = Vec::new();
-    let mut errors = 0;
-    for entry in walker {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(_) => {
-                errors += 1;
-                continue;
-            }
-        };
-        // depth 0 = the scan root; the root itself is never a candidate.
-        if entry.depth() == 0 || !entry.file_type().is_dir() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy();
-        if let Some(index) = find_rule(&project_rules, entry.parent_path(), &name) {
-            candidates.push((index, entry.path()));
-        }
-    }
-
-    let items: Vec<Item> = candidates
-        .into_iter()
+    // Sizes of the matches are measured in parallel too.
+    // (into_par_iter keeps the original order when collecting.)
+    let items: Vec<Item> = found
+        .candidates
+        .into_par_iter()
         .map(|(index, path)| project_item(project_rules[index].clone(), path, root))
         .filter(|item| item.size > 0)
         // Never suggest the folder Cachevane itself runs from.
@@ -224,11 +190,70 @@ pub fn scan_projects(root: &Path, rules: &[Rule]) -> ScanResult {
 
     let mut result = ScanResult {
         items,
-        errors,
+        errors: found.errors,
         tracked_skipped,
     };
     result.sort();
     result
+}
+
+/// What walking a folder tree found.
+#[derive(Default)]
+struct Walked {
+    /// (index of the matching rule, folder path)
+    candidates: Vec<(usize, PathBuf)>,
+    /// Folders that could not be read.
+    errors: usize,
+}
+
+impl Walked {
+    /// Puts two results together (used to combine the subfolders' results).
+    fn join(mut self, other: Walked) -> Walked {
+        self.candidates.extend(other.candidates);
+        self.errors += other.errors;
+        self
+    }
+}
+
+/// Walks `dir` and its subfolders looking for folders that match a project rule.
+///
+/// Speed: the folder listing already tells, for each child, whether it is a
+/// folder, a link or an online-only cloud placeholder (`DirEntry::metadata()`
+/// reuses it on Windows), so no folder has to be opened just to ask.
+/// Subfolders are walked in parallel on rayon's thread pool.
+fn walk_projects(dir: &Path, rules: &[Rule], home: Option<&Path>) -> Walked {
+    let Ok(children) = std::fs::read_dir(dir) else {
+        return Walked {
+            candidates: Vec::new(),
+            errors: 1,
+        };
+    };
+
+    let mut walked = Walked::default();
+    let mut subfolders: Vec<PathBuf> = Vec::new();
+    for child in children.flatten() {
+        let Ok(meta) = child.metadata() else { continue };
+        // is_dir() is false for symlinks / junctions: they are never followed.
+        if !meta.is_dir() || cloud::is_placeholder(&meta) {
+            continue;
+        }
+        let name = child.file_name();
+        let name = name.to_string_lossy();
+        if should_skip(dir, &name, home) {
+            continue;
+        }
+        match find_rule(rules, dir, &name) {
+            // A match is not entered: nested node_modules are not counted twice.
+            Some(index) => walked.candidates.push((index, child.path())),
+            None => subfolders.push(child.path()),
+        }
+    }
+
+    subfolders
+        .par_iter()
+        .map(|folder| walk_projects(folder, rules, home))
+        .reduce(Walked::default, Walked::join)
+        .join(walked)
 }
 
 /// Leaves out anything git tracks: whole items, or single entries of partial
