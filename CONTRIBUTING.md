@@ -113,6 +113,16 @@ cargo fmt
 
 Small commits, one topic each, in [Conventional Commits](https://www.conventionalcommits.org) style: `feat(core): …`, `fix(rules): …`, `docs: …`, `test: …`, `chore: …`. `cargo fmt`, `cargo clippy` and `cargo test` must pass.
 
+Commit types matter: releases are made from them.
+
+## Releases
+
+Releases are automatic, with [release-please](https://github.com/googleapis/release-please):
+
+1. After each merge to `main`, a pull request named `chore(main): release X.Y.Z` is opened or updated. It raises the version in every file that holds it and adds the changes to `CHANGELOG.md`. `feat` commits raise the minor version, `fix` and `perf` the patch version.
+2. Merging that pull request tags the commit and creates the GitHub release.
+3. The release workflow then builds Windows, macOS and Linux files and attaches them to the release.
+
 ## Reporting
 
 - **A tool or cache is missing**: open an issue with the tool name, OS, and the folder path(s) you see.
