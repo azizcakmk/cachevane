@@ -136,16 +136,26 @@ const SKIP_IN_HOME: [&str; 13] = [
     "anaconda3",
 ];
 
+/// Is `name` in `list`? Windows ignores upper/lower case in file names
+/// (`$Recycle.Bin` is `$RECYCLE.BIN` on some disks), so we do too there.
+fn in_list(list: &[&str], name: &str) -> bool {
+    if cfg!(windows) {
+        list.iter().any(|item| item.eq_ignore_ascii_case(name))
+    } else {
+        list.contains(&name)
+    }
+}
+
 /// Should we stay out of folder `name` inside `parent`?
 fn should_skip(parent: &Path, name: &str, home: Option<&Path>) -> bool {
-    if SKIP_ANYWHERE.contains(&name) {
+    if in_list(&SKIP_ANYWHERE, name) {
         return true;
     }
     let parent_is_disk_root = parent.parent().is_none();
-    if parent_is_disk_root && SKIP_AT_DISK_ROOT.contains(&name) {
+    if parent_is_disk_root && in_list(&SKIP_AT_DISK_ROOT, name) {
         return true;
     }
-    if home == Some(parent) && SKIP_IN_HOME.contains(&name) {
+    if home == Some(parent) && in_list(&SKIP_IN_HOME, name) {
         return true;
     }
     // Editor extensions: ~/.vscode/extensions, ~/.cursor/extensions etc.
@@ -661,6 +671,16 @@ description = "x"
 
         assert_eq!(result.items.len(), 1);
         assert_eq!(result.items[0].path, real);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn skip_list_ignores_case_on_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        node_project(dir.path(), "$RECYCLE.BIN/S-1-5-21/old", 10);
+        node_project(dir.path(), "appdata/Local/SomeApp", 10);
+
+        assert!(scan_projects(dir.path(), &rules()).items.is_empty());
     }
 
     #[test]
