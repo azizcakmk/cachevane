@@ -1,6 +1,7 @@
 //! Printing scan results and rules as plain text tables.
 
 use cachevane_core::clean::{Cleaner, Method, Outcome};
+use cachevane_core::drives::DiskChange;
 use cachevane_core::rules::{Rule, Safety};
 use cachevane_core::{Item, ScanResult, format_size};
 use std::time::{Duration, SystemTime};
@@ -230,6 +231,20 @@ pub fn print_clean_summary(outcomes: &[Outcome], elapsed: Duration) {
     }
     if problems > 0 {
         println!("{problems} files or folders could not be deleted (in use or no permission).");
+    }
+}
+
+/// Free space of each disk before and after cleaning, e.g.
+/// `C:\  74.5 GB → 77.0 GB free  (+2.5 GB)`.
+pub fn print_disk_changes(changes: &[DiskChange]) {
+    for change in changes {
+        println!(
+            "{}  {} → {} free  (+{})",
+            change.mount.display(),
+            format_size(change.free_before),
+            format_size(change.free_after),
+            format_size(change.gained())
+        );
     }
 }
 

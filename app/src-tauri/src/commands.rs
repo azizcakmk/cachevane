@@ -236,6 +236,9 @@ pub async fn clean(
     }
 
     let options = choices.options();
+    // Free space before cleaning, to show what the disks really gained.
+    let paths: Vec<PathBuf> = items.iter().map(|(_, item)| item.path.clone()).collect();
+    let disks_before = drives::disks_of(&paths);
     let started = Instant::now();
     let (outcomes, log_path) = tauri::async_runtime::spawn_blocking(move || {
         let mut cleaner = Cleaner::new(options, RunningProcesses::snapshot());
@@ -289,6 +292,10 @@ pub async fn clean(
             .map(|(id, name, outcome)| OutcomeView::new(*id, name, outcome))
             .collect(),
         log_path,
+        disks: drives::compare(&disks_before, &drives::disks_of(&paths))
+            .into_iter()
+            .map(Into::into)
+            .collect(),
     })
 }
 

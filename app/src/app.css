@@ -324,6 +324,58 @@ button.big {
   background: var(--muted);
 }
 
+/* Clean result: each disk's used space now, plus what the clean freed. */
+.disk-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.disk-change-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.disk-change-head .gain {
+  margin-left: auto;
+  color: var(--safe);
+}
+
+.disk-bar.compare {
+  display: flex;
+}
+
+.disk-bar.compare > div {
+  border-radius: 0;
+}
+
+.disk-changes .used {
+  background: var(--muted);
+}
+
+.disk-changes .freed {
+  background: var(--safe);
+  /* A few GB on a big disk is a tiny share; keep it visible. */
+  min-width: 4px;
+}
+
+.disk-key {
+  display: flex;
+  gap: 14px;
+}
+
+.disk-key i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+
 .disk-legend {
   display: flex;
   justify-content: space-between;

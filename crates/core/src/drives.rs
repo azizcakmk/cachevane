@@ -3,7 +3,7 @@
 //! USB / removable disks, network drives, CD drives and RAM disks are left out:
 //! they are slow, may disappear mid-scan, and are not where projects usually live.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// Size and free space of one or more disks, in bytes.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -12,12 +12,19 @@ pub struct Space {
     pub free: u64,
 }
 
-/// Total and free space of the disks that hold `paths` (each disk counted once).
-/// `None` if no disk could be found.
-pub fn space_of(paths: &[PathBuf]) -> Option<Space> {
-    let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;
-    let mut used_mounts: Vec<&Path> = Vec::new();
-    let mut space = Space::default();
+/// One disk: where it is mounted (`C:\`, `/`) and its space in bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Disk {
+    pub mount: PathBuf,
+    pub space: Space,
+}
+
+/// The disks that hold `paths`, each listed once, in the order first seen.
+pub fn disks_of(paths: &[PathBuf]) -> Vec<Disk> {
+    let Ok(disks) = sysinfo::Disks::new_with_refreshed_list() else {
+        return Vec::new();
+    };
+    let mut found: Vec<Disk> = Vec::new();
     for path in paths {
         // The disk whose mount point is the longest prefix of the path.
         let disk = disks
@@ -25,12 +32,60 @@ pub fn space_of(paths: &[PathBuf]) -> Option<Space> {
             .filter(|d| path.starts_with(d.mount_point()))
             .max_by_key(|d| d.mount_point().as_os_str().len());
         if let Some(disk) = disk
-            && !used_mounts.contains(&disk.mount_point())
+            && !found.iter().any(|f| f.mount == disk.mount_point())
         {
-            used_mounts.push(disk.mount_point());
-            space.total += disk.total_space();
-            space.free += disk.available_space();
+            found.push(Disk {
+                mount: disk.mount_point().to_path_buf(),
+                space: Space {
+                    total: disk.total_space(),
+                    free: disk.available_space(),
+                },
+            });
         }
+    }
+    found
+}
+
+/// Free space on one disk before and after cleaning.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiskChange {
+    pub mount: PathBuf,
+    pub total: u64,
+    pub free_before: u64,
+    pub free_after: u64,
+}
+
+impl DiskChange {
+    /// Bytes the disk gained (0 if it lost space, e.g. another program wrote files).
+    pub fn gained(&self) -> u64 {
+        self.free_after.saturating_sub(self.free_before)
+    }
+}
+
+/// Pairs up the same disks from a "before" and an "after" list.
+/// Disks missing from either list are left out.
+pub fn compare(before: &[Disk], after: &[Disk]) -> Vec<DiskChange> {
+    before
+        .iter()
+        .filter_map(|b| {
+            let a = after.iter().find(|a| a.mount == b.mount)?;
+            Some(DiskChange {
+                mount: b.mount.clone(),
+                total: a.space.total,
+                free_before: b.space.free,
+                free_after: a.space.free,
+            })
+        })
+        .collect()
+}
+
+/// Total and free space of the disks that hold `paths` (each disk counted once).
+/// `None` if no disk could be found.
+pub fn space_of(paths: &[PathBuf]) -> Option<Space> {
+    let mut space = Space::default();
+    for disk in disks_of(paths) {
+        space.total += disk.space.total;
+        space.free += disk.space.free;
     }
     (space.total > 0).then_some(space)
 }
@@ -93,5 +148,35 @@ mod tests {
         assert!(one.total > 0 && one.free <= one.total);
         let twice = space_of(&[home.clone(), home.join("Documents")]).unwrap();
         assert_eq!(one.total, twice.total);
+    }
+
+    fn disk(mount: &str, free: u64) -> Disk {
+        Disk {
+            mount: PathBuf::from(mount),
+            space: Space { total: 1000, free },
+        }
+    }
+
+    #[test]
+    fn compare_pairs_disks_by_mount() {
+        let before = [disk("C:\\", 100), disk("D:\\", 500), disk("E:\\", 10)];
+        let after = [disk("D:\\", 450), disk("C:\\", 300)]; // E: disappeared
+
+        let changes = compare(&before, &after);
+
+        assert_eq!(changes.len(), 2);
+        assert_eq!(changes[0].mount, PathBuf::from("C:\\"));
+        assert_eq!((changes[0].free_before, changes[0].free_after), (100, 300));
+        assert_eq!(changes[0].gained(), 200);
+        assert_eq!(changes[1].gained(), 0); // D: lost space: no negative gain
+    }
+
+    #[test]
+    fn disks_of_lists_each_disk_once() {
+        let home = dirs::home_dir().unwrap();
+        let disks = disks_of(&[home.clone(), home.join("Documents")]);
+        assert_eq!(disks.len(), 1);
+        assert!(home.starts_with(&disks[0].mount));
+        assert!(disks[0].space.free <= disks[0].space.total);
     }
 }
